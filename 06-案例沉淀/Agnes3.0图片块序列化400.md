@@ -1,0 +1,68 @@
+---
+type: case
+domain: LLM 客户端协议 / 中间层转换
+date: 2026-11-27
+updated: 2026-11-27
+status: active
+sources: 旧会话导出 bc60b406（messages.json 77 条，已转存 /var/minis/shared/agnes-400-case/）
+tags: [case, llm-client, openai-responses, serialization, controlled-experiment]
+---
+
+# Agnes 3.0 图片工具结果序列化成 `type:"unknown"` 块致 400（图片会话发不出）
+
+## 摘要
+Minis 调 Agnes 3.0 Flash 时，只要会话历史里出现过**真正的图片内容块**（`read_image` 结果 / a11y 截图工具结果），后续所有发送都 400；纯文本会话正常，切 2.5 Flash 正常。
+**根因**：Agnes 提供方走 OpenAI Responses 协议（`useResponsesAPI: true`）。Minis 重建历史请求体时，图片工具结果块在 OpenAI 方言下映射失败，落成一个字面量 `type:"unknown"` 的内容块；Agnes 3.0 对 content part 的 `type` 是严格白名单（text/thinking/image_url/video_url/audio_url/input_audio/tool_reference），`unknown` 谁都不是 → 所有 union 分支全失败 → 400。2.5 宽容（走纯文本路径或不严格）故正常。
+**结论**：缺陷在 Minis 客户端的块序列化层，与图片文件是否在盘、配置模态位无关。旧会话救不回（unknown 块永远带在路上）；图片类工作走 2.5，根治需给 OpenMinis 报 bug。
+
+## 事实与证据（可核对）
+
+### 配置层硬事实
+| 项 | 值 | 排除项 |
+|---|---|---|
+| 提供方「通用助手」 | OpenAI 型，`customBaseURL=https://apihub.agnes-ai.com/v1`，`useResponsesAPI: true` | 走 Responses 协议而非 /chat/completions |
+| 3.0 vs 2.5 | 同 provider / 同 key / 同 Base URL / 同模型名拼写 | 密钥、网络、Base URL、模型名全部排除 |
+| 两模型模态位 | `agnes-3.0-flash` 与 `agnes-2.5-flash` **均**含 `image_input` | 排除"配置说 3.0 不能收图"假设 |
+
+Agnes 允许的 content part type 白名单：`text / thinking / image_url / video_url / audio_url / input_audio / tool_reference`。400 报 20+ 条是 pydantic 对同一错值逐个 union 分支重试的**噪音**；真正致命的只有一条——`content` 数组里第二块 `type` 字面量是 `"unknown"`。同条 user 消息 `role` 报"不在白名单"是连带输出（user 本应走 UserParam），修掉 unknown 块后 role 自然消失。
+
+### 5 轮受控实验（顺序即因果链）
+| # | 实验 | 结果 | 排除了什么 |
+|---|---|---|---|
+| 1 | 新会话 + 纯文本 | 通过 | 排除"新会话也 400 → 基础协议/模型名"；排除历史污染前的密钥网络假设 |
+| 2 | 旧会话（含图片工具结果）+ 纯文本 | 复现 400，原文仍是 `unknown` | 锁定"历史上下文被 unknown 块污染" |
+| 3 | 把占位 PNG 放回原路径 + 重发 | 仍 400，形状不变 | 排除"文件被 app 清理、读不到而降级"假设（I/O 层） |
+| 4 | 本会话 + 截图 JSON 以**文本**进历史 | 通过 | 证明纯文本承载截图信息不炸，问题在"块"不在"文字" |
+| 5 | 同会话补一次**真实** `read_image`（文件在盘） | 立刻再 400 | 一锤定音：缺陷在块序列化本身，与文件在盘与否无关 |
+
+**保留意见**：Test 3 的占位 PNG 放在共享目录，但 a11y 截图实为按会话存放（`host_path` 指向 `minis-sessions/<id>/attachments/screenshots/`），占位未必落在旧会话可读处——但 Test 5 已绕开此歧义，I/O 假设整体出局。
+
+## 分析链
+- **观察**：400 的报错形状——`content=[{type:text,...}, {type:unknown}]`——与历史里图片工具结果（`[Tool result: <png path | dims | bytes>]`）重建后的块数组形状**一模一样**，第二块本应是图。
+- **机制**：Minis 客户端把历史图片块经 OpenAI 方言序列化成 Responses 请求体时，该块类型映射失败，产出字面量 `"unknown"`（是固定 fallback，不是现读文件读失败落的——由 Test 5 证实：文件明明在盘仍 400）。Agnes 3.0 严格白名单校验直接拒。
+- **已证实**：触发块 = 真实图片内容块；缺陷位置 = 客户端序列化层；旧会话不可自愈（unknown 块常驻历史）。
+- **推测（未拿到请求体，用户明令不假装能查）**：`unknown` 是 Minis 序列化器对"该方言无法表示的块类型"的统一 fallback 值。验证需抓真实出网请求体（本机 minis-model-use 对 3.0 不可用，list 返回 0 模型），故止于此。
+
+## 可迁移教训（泛化，不绑定 Agnes/Minis）
+1. **同型对照隔离"序列化层 vs I/O 层"**：一个中间层缺陷常同时可归因于"数据源坏了（文件没了）"或"转换器坏了（序列化错）"。用"补回数据源仍复现"一刀切掉前者——本案例 Test 3/5 就是干这个。数据源修复不改变报错形状 → 锅在转换层。
+2. **配置模态位是"声称端"不是"证据端"**：两模型都标 `image_input`，只证明配置层*认为*能收图，不能证明实际序列化出的块类型在服务端白名单内。声称（配置）与证据（真实报文）分两级，别把配置当报文。
+3. **union 校验噪音要归约**：pydantic 对 union 逐分支重试会把一个错值刷出 20+ 条报错。读 400 时先归约到"最小致命错"（此处 = `unknown` 块），别被连带输出（role 那条）带偏。
+4. **不可自愈的污染要认止损**：unknown 块一旦进历史，该会话在该模型下永久 400。处置 = 换宽松模型救活或弃用，不在这条会话里继续修。
+5. **看不到就明说**：用户明令不假装能查请求体；推测项标"未拿到请求体"，不升格为已证实。
+
+> 教训留存：①②④⑤ 本案例内留存（用户选择不回血 02 层，仅作本地教训）；③ 呼应[[证据控制链]]（证据归约 / 最小致命错）；"配置≠证据"亦呼应[[可信度分层]]。
+
+## 修复/处置
+- **A 立即可用（本案例）**：图片/a11y 截图类工作走 Agnes 2.5 Flash；3.0 会话禁带真实图片块（`read_image`、截图工具结果入历史即污染）。旧会话 3.0 下弃用或切 2.5。
+- **B 流程规避**：短命附件（截图）读完立刻把关键信息写进**文字**结论，附件被清理后旧会话不再 400；截完图马上新开会话继续。
+- **D 已提交**（2026-11-27 11:27）：OpenMinis issue [#622](https://github.com/OpenMinis/OpenMinis/issues/622)「Bug: image tool-result blocks serialize to a literal type:"unknown" content part under the OpenAI Responses protocol → 400, session permanently unrecoverable」已开（标签 bug/triage，state open），证据包 evidence-agnes-400.zip 已附。跟踪：维护者回复/fix 后回补本案例与 [[动作-效果分离与验证纪律]] 口径（声明强度随证据层级封顶：当前仍"已提交未修复"，不得表述为"已解决"）。
+- **C 根治（给 OpenMinis 的 bug 报告）**：
+  - 现象：OpenAI Responses 协议下，历史图片工具结果重建请求体时图片块序列化成 `type:"unknown"`；
+  - 期望：读不到文件 / 无法映射的块应降级为文本（如 `[image unavailable: path]`）或从 content 数组剔除；
+  - 实际：产出白名单外字面量 `type:"unknown"` → 服务端 400；
+  - 证据：400 payload（`content=[{type:text},{type:unknown}]`）+ 本文 5 轮受控实验 + 模态位事实。
+
+## 证据文件
+- `/var/minis/shared/agnes-400-case/messages.json`（旧会话 77 条全量，含 5 轮实验的 toolResult 原文）、`session.json`（session_id=bc60b406，model=agnes-2.5-flash 导出时挂载模型）
+- 原始 zip：`/var/minis/attachments/uploads/_Minis_Agnes_400_-bc60b406.zip`
+- 400 关键 payload（脱敏摘录）：`content=[{'type':'text','text':'...'},{'type':'unknown'}]`；`role` 连带报错为 pydantic union 噪音。
