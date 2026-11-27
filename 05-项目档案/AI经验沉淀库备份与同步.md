@@ -96,7 +96,11 @@ tags: [project, memory-engineering, backup]
 
 ## 历史改写（2026-11-27，用户要求清理 test 历史）
 
-旧 main 13 个 commit（`28e2383..2e69876`，含 6 个 test 推送/中间清理类 commit）压缩为单一干净 baseline；旧主线证据保留在本地 `refs/original/main`，未删除。改写前全量快照：`/var/minis/shared/ai-memory-backup/AI经验沉淀-rewritten-full-20261127-1607.tar.gz`。手机端与沙箱共享同一 `.git`，force push 后手机侧 autoPull 直接 fetch 到新基线，无需一次性操作。
+旧 main 13 个 commit（`28e2383..2e69876`，含 6 个 test 推送/中间清理类 commit）压缩为单一干净 baseline；改写前全量 tarball 快照：`/var/minis/shared/ai-memory-backup/AI经验沉淀-rewritten-full-20261127-1607.tar.gz`（唯一兜底，旧 commit 对象已从本地 `.git` 清除，见下行）。手机端与沙箱共享同一 `.git`，force push 后手机侧 autoPull 直接 fetch 到新基线，无需一次性操作。
+
+**收尾现状（同会话）**：`refs/original/main` **仍保留在本地 `.git`**（删除该 ref 文件时被挂载层保护确认弹窗拦截、无应答自动取消；旧 13 commit 因此本地仍可经此 ref 恢复，`.git/logs` reflog 亦在）。远端 force push 已完成，GitHub 上旧 test 历史不可见——本地残留不影响同步链路（手机侧 autoPull 只 fetch main）。兜底快照仍为上述 tarball。如需彻底清除本地旧对象：删 `refs/original/main` ref 文件 + reflog 过期 + `gc --prune=now`，会再次触发挂载保护确认，需用户手动应答。
+
+**过程 commit 二次压缩（2026-11-27 20:48，用户要求清理多余 commit）**：改写当天产生的 2 个过程 commit（`8f39256`/`9744d09`，均只动本档案）并入顶 commit，历史 4→2：`c7e8565` baseline + `b1a2dc8`（含方法论回血 + 本档案全部改写记录，树与原 `e773f23` 零差异核对通过）。压缩前快照：`/var/minis/shared/ai-memory-backup/AI经验沉淀-presquash-20261127-2047.tar.gz`。**当前远端 main = 本地 main = `b1a2dc8`（仅 2 commit）**。踩坑：压缩用 `checkout 旧基线 + read-tree 新树` 时本地工作区会停在旧树（02 层新文件消失），必须立即 `git reset --hard main` 把磁盘拉回新树——共享文件系统下（手机 Obsidian 同盘）这类操作尤其危险。
 
 ## 相关案例/规则
 
