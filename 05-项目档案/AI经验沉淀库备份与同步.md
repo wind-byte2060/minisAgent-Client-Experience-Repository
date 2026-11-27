@@ -102,6 +102,10 @@ tags: [project, memory-engineering, backup]
 
 **过程 commit 二次压缩（2026-11-27 20:48，用户要求清理多余 commit）**：改写当天产生的 2 个过程 commit（`8f39256`/`9744d09`，均只动本档案）并入顶 commit，历史 4→2：`c7e8565` baseline + `b1a2dc8`（含方法论回血 + 本档案全部改写记录，树与原 `e773f23` 零差异核对通过）。压缩前快照：`/var/minis/shared/ai-memory-backup/AI经验沉淀-presquash-20261127-2047.tar.gz`。**当前远端 main = 本地 main = `b1a2dc8`（仅 2 commit）**。踩坑：压缩用 `checkout 旧基线 + read-tree 新树` 时本地工作区会停在旧树（02 层新文件消失），必须立即 `git reset --hard main` 把磁盘拉回新树——共享文件系统下（手机 Obsidian 同盘）这类操作尤其危险。
 
+**垃圾文件清理（2026-11-27 20:53，用户评估后删除）**：根目录 `Git 链路测试.md`（内容仅一行 `test：手机端首次提交`，11-27 手机 push 链路验证产物）已 `git rm` 删除。判据（三条件全满足）：信息量为零 + 全库无引用 + 其存在理由（验证手机端 commit 链路）已兑现——有效信息（upstream 缺失踩坑）早已沉淀进本档案「踩坑记录」段。方法论层对应纪律回血至 02 层 [[Git历史改写与共享仓库纪律]]（临时文件「提取信息→归档→删除留痕」、改写三方核对、共享盘 reset --hard）。
+
+**注**：本档案每次随库改动同步入库，顶 commit hash 随之刷新（`b1a2dc8` → amend 补档案记录后 `30948ff` → 本次删除+方法论 commit）；"当前顶 commit" 以 GitHub main 实为准，不在文中写死。
+
 ## 相关案例/规则
 
 - 案例：[[Agnes3.0图片块序列化400]]（同期 06 层案例，含提交 OpenMinis 的处置记录）
