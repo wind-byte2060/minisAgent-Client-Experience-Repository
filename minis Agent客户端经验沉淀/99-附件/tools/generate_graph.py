@@ -30,7 +30,7 @@ LAYER_LABELS = {
 def layer_of(rel):
     # 兼容两层结构：agent目录/层目录/…；无 agent 前缀时按顶层目录直接判
     parts = rel.split('/')
-    top = parts[1] if len(parts) > 1 and parts[0] in (LIB_DIR, 'todayAgent客户端经验沉淀（其他Agent客户端）') else parts[0]
+    top = parts[1] if len(parts) > 1 and parts[0] in (LIB_DIR, 'todayAgent客户端经验沉淀') else parts[0]
     if re.match(r'^\d\d-', top):
         return top[:2]
     if top == '99-附件':

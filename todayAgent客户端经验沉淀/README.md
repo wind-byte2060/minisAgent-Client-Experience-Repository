@@ -1,4 +1,4 @@
-# todayAgent客户端经验沉淀（其他Agent客户端）
+# todayAgent客户端经验沉淀
 
 本目录用于沉淀 **todayAgent 及其他 Agent 客户端** 的经验材料。
 
