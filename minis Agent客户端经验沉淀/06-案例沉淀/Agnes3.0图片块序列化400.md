@@ -56,6 +56,7 @@ Agnes 允许的 content part type 白名单：`text / thinking / image_url / vid
 - **A 立即可用（本案例）**：图片/a11y 截图类工作走 Agnes 2.5 Flash；3.0 会话禁带真实图片块（`read_image`、截图工具结果入历史即污染）。旧会话 3.0 下弃用或切 2.5。
 - **B 流程规避**：短命附件（截图）读完立刻把关键信息写进**文字**结论，附件被清理后旧会话不再 400；截完图马上新开会话继续。
 - **D 已提交**（2026-11-27 11:27）：OpenMinis issue [#622](https://github.com/OpenMinis/OpenMinis/issues/622)「Bug: image tool-result blocks serialize to a literal type:"unknown" content part under the OpenAI Responses protocol → 400, session permanently unrecoverable」已开（标签 bug/triage，state open），证据包 evidence-agnes-400.zip 已附。跟踪：维护者回复/fix 后回补本案例与 [[动作-效果分离与验证纪律]] 口径（声明强度随证据层级封顶：当前仍"已提交未修复"，不得表述为"已解决"）。
+  - **状态更新 11-29**：维护者 wsvn53 于 11-28 12:11 UTC 给 #622 打标签 **`fixed` + `needs-verification`**（state 仍 open，0 评论，无关联 PR/commit 交叉引用）。按信息源分级：`fixed` 属维护者主张（非独立验证）；且公开 release 停在 `0-beta-build47`（=1.16-beta.9，本 issue 报的正是 47 版本）→ **修复尚未进任何公开 build**。待 48+ 或下个 beta 出来后用 5 轮受控实验法验证，通过后方可将本案例声明升级为"已修复"。
 - **C 根治（给 OpenMinis 的 bug 报告）**：
   - 现象：OpenAI Responses 协议下，历史图片工具结果重建请求体时图片块序列化成 `type:"unknown"`；
   - 期望：读不到文件 / 无法映射的块应降级为文本（如 `[image unavailable: path]`）或从 content 数组剔除；
