@@ -121,6 +121,8 @@ tags: [project, memory-engineering, backup]
 
 **vault 结构重组（同日，双 agent 目录并列）**：应用户要求，库内容整体下沉一层——vault 根（挂载目录）下新建 `minis Agent客户端经验沉淀/` 与 `todayAgent客户端经验沉淀/` 两个 agent 目录；原 00–06 层 + 99-附件 + templates + README + 未命名.base 全部移入 `minis Agent客户端经验沉淀/`，`.obsidian` 与 `.gitignore` 留 vault 根（vault 设置与 Git 插件配置必须在根）。todayAgent 目录暂为占位（README 说明待用户上传材料后按同构六层整理）。连带修改：`.obsidian/app.json` 的 templates/attachmentFolderPath 指向新路径；`99-附件/tools/generate_graph.py` 层识别与输出路径适配两层结构（兼容今后进库的其他 agent 目录）；minis 侧 README 结构段更新。双链未断（文件名全库唯一，Obsidian 按文件名解析；`[[层名/文件|别名]]` 带前缀形式最末段仍是唯一文件名，照常可解析）；断链检查 0 broken，图谱脚本重跑通过（59 nodes / 229 edges）。普通 commit 快进推送，未改写历史（手机 Obsidian 侧直接 pull）。
 
+**双 Agent 库维护规则入册（同日）**：[[维护纪律]] 新增 §9「双 Agent 库维护纪律」7 条（单仓单 git / 写隔离 / 跨目录双链 / 每目录独立索引 / 工具作用域 / 推送纪律不变 / 插件 vault 级），原「一句话总纲」顺延为 §10。要点：agent 目录是内容目录不是独立 vault，强推/fetch 纪律按单仓执行；跨目录双链直接写文件名（全库唯一）；todayAgent 落料时先建同构结构，索引不跨目录混排；Obsidian Git 插件只装 vault 根一份，agent 子目录不装。
+
 ## 相关案例/规则
 
 - 案例：[[Agnes3.0图片块序列化400]]（同期 06 层案例，含提交 OpenMinis 的处置记录）
