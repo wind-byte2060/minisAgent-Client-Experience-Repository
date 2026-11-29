@@ -1,0 +1,4 @@
+# 本仓库为个人知识资产（Obsidian 知识库远程备份），非面向机器的公开语料。
+# 权利与义务以仓库根目录 LICENSE 为准；面向 AI agent 的指令见 AGENTS.md。
+User-agent: *
+Disallow: /
