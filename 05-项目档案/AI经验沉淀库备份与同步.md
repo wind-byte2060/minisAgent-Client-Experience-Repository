@@ -1,0 +1,124 @@
+---
+type: project
+phase: 执行
+updated: 2026-11-29
+tags: [project, memory-engineering, backup]
+---
+
+# AI 经验沉淀库备份与同步
+
+## 目标与验收标准
+
+经验沉淀库（本 Obsidian vault）异地留存可回滚。验收：
+
+- [x] 库内存在可回滚版本历史（本地 git 仓库 + 基线 commit）
+- [x] 远程私有仓库已接收基线与后续维护 commit
+- [x] 打包快照可作为不依赖 git 的兜底副本
+- [ ] Obsidian 手机端具备独立自动提交能力（插件未装，见状态与下一步）
+
+## 关键事实（证据，非规则）
+
+**本地 git 仓库**（vault 内 `.git/`，2026-11-27 初始化）
+
+- 基线 commit `28e2383`（54 文件：00–06 层 + 99-附件 + templates + .gitignore + .obsidian 必要配置）；
+- 提交者固定 `minis-backup <minis-backup@local>`（仓库级配置，不改全局）；
+- `.gitignore` 排除 `.obsidian/workspace*.json`、`.obsidian/cache/`、`.trash/`、`*.tmp`；
+- 沙箱 uid 与 vault uid 不一致，已 `git config --global --add safe.directory` 加白名单；
+- tarball 兜底：`shared/ai-memory-backup/AI经验沉淀-snapshot-20261127.tar.gz`（校验可解开）。
+
+**远程仓库**
+
+- `github.com/wind-byte2060/obsidian-agent-pool`，**私有**，`main` 分支；
+- 推送惯例（**自动推送，用户定 11-27**）：库内容一有变动，沙箱立即 commit 并 push 到远程；token 走一次性 URL（`https://x-access-token:…@github.com/…`），**不写入 `.git/config`**；推后用 GitHub API 核对 hash（`git ls-remote` 曾误报 401，弃用）。
+- fine-grained token `obsidian-agent-pool-phone`：仅授权本仓库 + Contents Read&write，有效期至 2027-11-26；token 值存于应用环境变量 `GITHUB_TOKEN`（库内不落痕）；
+- 踩坑记录：建 token 时 Repository access 与 Permissions 均漏勾（"does not have access to any repositories" / 0 permissions），后经 token 页两次 Edit 补全——fine-grained token 改授权**不改变 token 值**，应用侧无需更新。
+
+**OBSIDIAN_GIT 配置检查（2026-11-27，现状）**
+
+- vault 内 `.obsidian/` 无 `plugins/` 目录、无 `obsidian-git.json` → **OBSIDIAN_GIT 插件从未在本 vault 安装过**（此前"配置过 git"的印象不成立，git 历史一直是空的）；
+- `.obsidian` 全部配置（app / core-plugins / backlink / graph / workspace-mobile）中无 git 字样；
+- `core-plugins.json` 中 `"sync": true` 为 OBSIDIAN_SYNC（付费同步服务）开关，与本 git 备份并存无冲突，但两条同步通道写同一目录时以 git 历史为准、obsidian sync 仅做镜像。
+
+## 现实约束
+
+- 沙箱每次 shell 调用是独立进程，远程推送须在该次调用内完成并核 hash，不留跨调用凭据；
+- 凭据红线：token / 密码一律不写入库内任何文件（含本档案），只记存放位置与名称；
+- `git ls-remote` 在 push 同进程后偶发误报 401（凭据缓存干扰），校验统一走 API `repos/…/commits`。
+
+## 状态与下一步
+
+- 状态：本地 git + 远程私有仓库 + tarball 三层备份已生效。**自动推送惯例**：库内容一有变动，沙箱立即 commit + push（不保留未推送 commit），推后 API 核 hash；维护健康检查不再需要"有未推送 commit 则顺手 push"的兜底条款。
+- 下一步（待用户操作）：手机端 Obsidian 安装 **Obsidian Git** 插件，配置步骤见下方清单；启用顺序为「先 pull 再 commit/push」，与沙箱侧共用同一 `.git` 历史。插件安装前 vault 侧的 git 历史由沙箱侧独占维护。
+
+## 手机端 Obsidian Git 配置清单（照做版，2026-11-27 写入）
+
+前提：手机 Obsidian 打开的 vault 与 Minis 挂载目录是**同一个文件夹**。
+
+1. **装插件**：Obsidian 左下齿轮 ⚙️ → 第三方插件（Community plugins）→ 打开"启用社区插件"（若关着）→ 搜索 `Git`，装 **Obsidian Git**（插件 id：`obsidian-git`，下载量最大的那个）→ Install → 启用。
+2. **首次启用的提示逐个点确认**：
+   - 「发现 git 仓库，是否使用？」→ **是**（自动认领 vault 里已有的 `.git`，不需要 clone）；
+   - 「未找到 git 可执行文件，是否下载？」→ **是**（移动端 git 由插件自行下载安装，约几十 MB，只需一次）；
+   - 「使用哪个 remote？」→ 选 **origin**（已留好、不带 token）；随后提示 pull 就同意。
+3. **凭据**（首次 pull/push 会弹窗询问）：
+   - username：`wind-byte2060`
+   - password：fine-grained token（即 Minis 的环境变量 `GITHUB_TOKEN` 的值，在 Minis 设置 → 环境变量里复制）；
+   - 存储选项选「insecurely store / 记住」，否则每次 pull 都要重输。
+4. **关键设置**（⚙️ → Obsidian Git；设置名因版本略有差异，认准语义）：
+   - 「Auto backup (pull + commit + push) interval」→ 选 **5 分钟**（旧版叫 Auto pull / Auto commit / Auto push 分开设置，同样 5 分钟 + commit/push 保持 0/关闭）；
+   - 启动时自动 pull：保持开；
+   - Auto commit / Auto push：保持关闭（手机端只手动提交，未审内容不自动外传）；
+   - Auto pull before commit / before push：保持默认开（撞车保险）；
+   - Branch：留空（跟随当前 main）；
+   - 排除文件不用配：`.gitignore` 已排 `.obsidian/workspace*.json`、`cache`、`.trash`。
+5. **日常流程**：
+   - 打开 vault → 等自动 pull（或命令面板 `Git: Pull`）→ 再动笔记；
+   - 改完 → 命令面板 `Git: Commit and push`；
+   - 状态栏显示 `origin/main` + 变更数，有红点/数字 = 有未提交改动。
+6. **与 Minis 侧的分工**：Minis 改库 → 立即 commit+push（自动惯例）；手机端 push 前插件默认自动先 pull，正常不会分叉。真撞车（两边同时改同一文件）出现 conflict markers 时：手机上解决冲突 → commit → 通知 Minis 复核断链与索引。
+
+**故障排查**：
+- pull/push 报 401 → 凭据没存上或 token 失效，重新输一次 token；
+- `rejected (non-fast-forward)` → 先 pull 再 push；
+- `dubious ownership` 报错 → 手机侧 git 属主不一致，通知 Minis 在沙箱侧补 `safe.directory`。
+
+## 手机端 Obsidian Git 插件配置（2026-11-27 安装）
+
+**作者口径（11-27 用户定：统一单作者）**：手机侧 Obsidian Git 设置覆盖了共享 `.git/config` 的仓库级身份（原 `minis-backup <minis-backup@local>`），全库统一记为 `wind-byte2060 <wind-byte@qq.com>`。共享 `.git` 下双作者口径不稳定（手机侧一改设置就会顶掉沙箱身份），故放弃区分。追提交来源看 commit message 口径（`chore:`/`docs(05):` 多为沙箱维护，其余为手机侧手改），不再依赖作者名。
+
+**插件排除项**：`.obsidian/plugins/*/data.json` 已加入 `.gitignore`（含凭据字段如 `gitServerPasswordSecret`，绝不入库）。`.obsidian/graph.json`、`.obsidian/command-palette.json` 也已排除（设备相关 UI 状态，避免多设备互相覆盖）。插件的 `main.js`/`manifest.json`/`styles.css` 入库以便跨设备插件列表同步。
+
+**设备 UI 状态摘除跟踪（2026-11-27，f54e336）**：`graph.json`/`appearance.json`/`backlink.json` 原已入库——这三个文件随手机操作随时变脏，自动 commit 间隔（5 分钟）会把它们刷成一串垃圾 commit（一天数十个）。已 `git rm --cached` 摘除跟踪（磁盘文件保留）并补入 `.gitignore`。当前 `.obsidian` 仍跟踪的只有低频配置：`app.json`、`community-plugins.json`、`core-plugins.json` + 插件本体。重启时的 autoPullOnBoot 是只读 fetch，远端无新内容时不产生 commit，频率无上限无需处理。
+
+**踩坑记录（2026-11-27 手机端首次 push 报错）**：
+- 手机端 Obsidian Git push 报 "Aborted. No upstream+branch is set!" → 沙箱侧 `git remote add origin` 时未设 branch tracking。修复：`git config branch.main.remote origin` + `git config branch.main.merge refs/heads/main`（共享 `.git/config`，手机侧立刻生效）。
+- 手机端手动改库文件后**只做了 commit、push 因 upstream 缺失中断**，手机侧 test 行遗留在工作区。沙箱侧把手机侧改动（模板 test 行 + 插件安装痕迹）代提交并清理，手机端重新 pull 后恢复正常。
+- 凭据教训：插件 `data.json` 在文件里以键值形式存用户名/密码/token 引用，**一 commit 进 git 历史就擦不掉**——入库前必须检查 `git diff` 确认无 data.json 路径。
+
+## 历史改写（2026-11-27，用户要求清理 test 历史）
+
+旧 main 13 个 commit（`28e2383..2e69876`，含 6 个 test 推送/中间清理类 commit）压缩为单一干净 baseline；改写前全量 tarball 快照：`/var/minis/shared/ai-memory-backup/AI经验沉淀-rewritten-full-20261127-1607.tar.gz`（唯一兜底，旧 commit 对象已从本地 `.git` 清除，见下行）。手机端与沙箱共享同一 `.git`，force push 后手机侧 autoPull 直接 fetch 到新基线，无需一次性操作。
+
+**收尾现状（同会话）**：`refs/original/main` **仍保留在本地 `.git`**（删除该 ref 文件时被挂载层保护确认弹窗拦截、无应答自动取消；旧 13 commit 因此本地仍可经此 ref 恢复，`.git/logs` reflog 亦在）。远端 force push 已完成，GitHub 上旧 test 历史不可见——本地残留不影响同步链路（手机侧 autoPull 只 fetch main）。兜底快照仍为上述 tarball。如需彻底清除本地旧对象：删 `refs/original/main` ref 文件 + reflog 过期 + `gc --prune=now`，会再次触发挂载保护确认，需用户手动应答。
+
+**过程 commit 二次压缩（2026-11-27 20:48，用户要求清理多余 commit）**：改写当天产生的 2 个过程 commit（`8f39256`/`9744d09`，均只动本档案）并入顶 commit，历史 4→2：`c7e8565` baseline + `b1a2dc8`（含方法论回血 + 本档案全部改写记录，树与原 `e773f23` 零差异核对通过）。压缩前快照：`/var/minis/shared/ai-memory-backup/AI经验沉淀-presquash-20261127-2047.tar.gz`。**当前远端 main = 本地 main = `b1a2dc8`（仅 2 commit）**。踩坑：压缩用 `checkout 旧基线 + read-tree 新树` 时本地工作区会停在旧树（02 层新文件消失），必须立即 `git reset --hard main` 把磁盘拉回新树——共享文件系统下（手机 Obsidian 同盘）这类操作尤其危险。
+
+**垃圾文件清理（2026-11-27 20:53，用户评估后删除）**：根目录 `Git 链路测试.md`（内容仅一行 `test：手机端首次提交`，11-27 手机 push 链路验证产物）已 `git rm` 删除。判据（三条件全满足）：信息量为零 + 全库无引用 + 其存在理由（验证手机端 commit 链路）已兑现——有效信息（upstream 缺失踩坑）早已沉淀进本档案「踩坑记录」段。方法论层对应纪律回血至 02 层 [[Git历史改写与共享仓库纪律]]（临时文件「提取信息→归档→删除留痕」、改写三方核对、共享盘 reset --hard）。
+
+**注**：本档案每次随库改动同步入库，顶 commit hash 随之刷新（`b1a2dc8` → amend 补档案记录后 `30948ff` → 本次删除+方法论 commit）；"当前顶 commit" 以 GitHub main 实为准，不在文中写死。
+
+## 历史改写（2026-11-29，抹除 PR #1 / 占位提交痕迹，新基线）
+
+事件链：用户网页端推占位提交 `de7a64d`（`today Agent`）→ 用户要求删除（沙箱强推回 `bf0fe98`）→ 用户随后网页建 PR #1（`todayAgent客户端经验沉淀池`，合并为 `57bdc11`）→ 沙箱误强推覆盖 → 用户要求删除 PR #1 痕迹 → 先强推回 `bf0fe98`，再**整线重写**（用户确认）。
+
+- 改写前快照：`shared/ai-memory-backup/AI经验沉淀-rewritten-full-20261129-1303.tar.gz`（58 .md + 附件，校验可解开）。
+- 旧线 `bf0fe98` 留两处备份：本地 `refs/original/main` → `bf0fe98`；远端分支 `inbox/agent-drop` → `bf0fe98`。
+- 新 main = 单一 orphan baseline（树 = `bf0fe98` 树 + 本档案记录段；未跟踪文件不入基线）；强推后 main 线上不含 `57bdc11` / `de7a64d`。
+- GitHub 机制边界：PR #1 的页面记录无法物理删除，重写后显示为 merged 且偏离 main（diverged），丢失 main 可达性——这是能做到的最大限度。
+- 手机端 Obsidian Git 的下一次 autoPull 会 rejected（non-fast-forward）：需一次性 `Git: Git reset`（hard 到 origin/main）或删库重 clone 后恢复；沙箱侧本地 `.git` 即挂载目录本身，无需操作。
+- 踩坑（本次新增）：**共享仓库强推前必须 fetch 远端最新 head 比对**——11-29 两次强推均未 fetch，第二次直接覆盖用户网页端合并的 PR；用户在 GitHub 网页/Obsidian 侧的操作不产生本地 ref，本地 `git log` 看不到。
+
+## 相关案例/规则
+
+- 案例：[[Agnes3.0图片块序列化400]]（同期 06 层案例，含提交 OpenMinis 的处置记录）
+- 规则：[[维护纪律]]（增删改纪律 + 断链检查；库内容变更即触发 commit 的条件）
+- 索引：[[05-项目档案/项目档案索引|项目档案索引]]

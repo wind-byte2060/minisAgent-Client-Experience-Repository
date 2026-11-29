@@ -1,0 +1,15 @@
+# Obsidian 高频变动/机器相关，不纳入版本
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache/
+.trash/
+*.tmp
+
+# Obsidian Git 插件：data.json 含凭据引用/设备相关配置，禁止入库
+.obsidian/plugins/*/data.json
+# 设备相关的 UI 状态，不入库避免多设备互相覆盖
+.obsidian/graph.json
+.obsidian/command-palette.json
+# 设备个性化 UI 状态，不入库（多设备会互相覆盖）
+.obsidian/appearance.json
+.obsidian/backlink.json
