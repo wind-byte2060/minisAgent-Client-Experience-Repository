@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Obsidian vault 关系图谱生成器（可复现，随库内容每次推送前重跑）。
 
-用法:  python3 'minis Agent客户端经验沉淀/99-附件/tools/generate_graph.py' [vault根目录]
-产出:  'minis Agent客户端经验沉淀/00-首页/关系图谱.png' + .svg（+ 同源 .gdot）
+用法:  python3 '99-附件/tools/generate_graph.py' [vault根目录]
+产出:  '00-首页/关系图谱.png' + .svg（+ 同源 .gdot）
 原理:  扫描全部 .md 的 [[双链]]（围栏感知，与断链检查同规则）→
        graphviz fdp 力导向布局，按 00–06/99/templates 层着色，顶部署图例。
 依赖:  graphviz (fdp)、Noto Sans CJK SC 字体（apk add graphviz font-noto-cjk）
 注: 2026-11-29 起每 agent 独立仓（见 维护纪律 §9）；本仓只装 minis 库，
-    内容在 'minis Agent客户端经验沉淀/' 子目录（.obsidian/.gitignore 留 vault 根），
-    本脚本 layer_of 按 vault 根之下的第二个路径段识别层。
+    11-29 拍平后库内容直接在 vault 根（.obsidian/.gitignore 同处根），
+    本脚本 layer_of 按 vault 根之下的第一个路径段识别层（LIB_DIR 为空串）。
 """
 import os, re, subprocess, sys
 
 VAULT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '.')
 FONT = 'Noto Sans CJK SC'
-LIB_DIR = 'minis Agent客户端经验沉淀'  # 库内容所在子目录（11-29 下沉）
+LIB_DIR = ''  # 11-29 拍平：库内容直接在 vault 根，无包裹子目录
 
 LAYER_COLORS = {
     '00': '#f39c12', '01': '#e67e22', '02': '#3498db', '03': '#9b59b6',
