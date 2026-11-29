@@ -5,9 +5,7 @@
 
 ## 库里是什么
 
-vault 根下两个 agent 目录并列（2026-11-29 重组；`.obsidian`/`.gitignore` 留 vault 根）：
-
-- **`minis Agent客户端经验沉淀/`**：本库主体，六层知识体系（本文件与其余 00–06 层、99-附件、templates 均在其中），详见 `00-首页/首页.md`：
+本仓只装 **minis Agent 客户端**的经验沉淀（2026-11-29 起每 agent 独立仓，见 `00-首页/维护纪律.md` §9）；库内容在 `minis Agent客户端经验沉淀/` 子目录（`.obsidian`/`.gitignore` 留 vault 根），六层知识体系，详见 `00-首页/首页.md`：
 
 | 层 | 内容 |
 |---|---|
@@ -20,7 +18,7 @@ vault 根下两个 agent 目录并列（2026-11-29 重组；`.obsidian`/`.gitign
 | 06-案例沉淀 | 完整案例（模板-案例） |
 | 99-附件 / templates | 附件与写作模板 |
 
-- **`todayAgent客户端经验沉淀/`**：占位待料（用户上传 todayAgent 等客户端经验材料后，按同构六层整理）。
+其他 agent（todayAgent、未来第三个）各自独立仓库同步，不与本仓混仓。
 
 ## 同步链路
 

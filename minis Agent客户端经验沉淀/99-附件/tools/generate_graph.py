@@ -6,8 +6,9 @@
 原理:  扫描全部 .md 的 [[双链]]（围栏感知，与断链检查同规则）→
        graphviz fdp 力导向布局，按 00–06/99/templates 层着色，顶部署图例。
 依赖:  graphviz (fdp)、Noto Sans CJK SC 字体（apk add graphviz font-noto-cjk）
-注: 2026-11-29 库内容整体下沉到 'minis Agent客户端经验沉淀/' 子目录（.obsidian/.gitignore 留 vault 根），
-    本脚本 layer_of 按 vault 根之下的第二个路径段识别层（兼容 minis/todayAgent 两个 agent 目录并列）。
+注: 2026-11-29 起每 agent 独立仓（见 维护纪律 §9）；本仓只装 minis 库，
+    内容在 'minis Agent客户端经验沉淀/' 子目录（.obsidian/.gitignore 留 vault 根），
+    本脚本 layer_of 按 vault 根之下的第二个路径段识别层。
 """
 import os, re, subprocess, sys
 
@@ -30,7 +31,7 @@ LAYER_LABELS = {
 def layer_of(rel):
     # 兼容两层结构：agent目录/层目录/…；无 agent 前缀时按顶层目录直接判
     parts = rel.split('/')
-    top = parts[1] if len(parts) > 1 and parts[0] in (LIB_DIR, 'todayAgent客户端经验沉淀') else parts[0]
+    top = parts[1] if len(parts) > 1 and parts[0] == LIB_DIR else parts[0]
     if re.match(r'^\d\d-', top):
         return top[:2]
     if top == '99-附件':
