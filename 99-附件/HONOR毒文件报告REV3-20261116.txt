@@ -1,0 +1,508 @@
+HONOR 厂商技术报告
+
+应用外部私有存储“孤儿毒文件”导致 QQ 小游戏容器永久失效
+
+报告编号：HONOR-BUG-20261116-001-REV3
+版本：REV3（正式版）
+提交日期：2026-11-16
+提交对象：HONOR 研发部 / 系统部 / 安全部
+设备型号：HONOR ALT-AN00（荣耀畅玩60 Plus）
+系统版本：Android 14 / MagicOS 8.0.0.218 (C00E203R106P1)
+内核版本：5.10.252-android12-9-g839eb53a56c3
+安全补丁：2026-10-01
+涉及应用：com.tencent.mobileqq（QQ 9.3.80）
+严重程度：P2（功能永久失效，需 root 或恢复出厂修复）
+复现概率：100%（满足 uid 迁移条件时）
+
+---
+
+1. 摘要
+
+HONOR ALT-AN00 上，QQ 应用经历 uid 迁移（10200 → 10221 → 10226）后，其外部私有存储目录树（/sdcard/Android/data/com.tencent.mobileqq/Tencent/ 下的 MobileQQ、mini、QQ_Favorite）成为“孤儿毒树”。
+
+根因机制为三层叠加：
+
+1. 主因 — FBE 密钥上下文失效
+      毒目录/文件的 FBE（基于文件的加密）密钥上下文绑定旧 uid 10200 的应用环境。uid 10200 释放后，密钥上下文失效，内核对旧 inode 的 stat/read/open/unlink 返回 ENOENT/EACCES，但 getdents（列目录）仍可见文件名。
+2. 叠加因素 — SELinux MLS category 未更新
+      毒目录 SELinux category 为 c200（绑定 uid 10200），QQ 当前 uid 10226 的 category 为 c226。enforcing 模式下跨 category 访问被拒。但实测 shell（uid 2000）可写入毒目录并读取新文件，说明 SELinux 并非唯一阻断机制。
+3. 表现层 — FUSE 缓存与 ext4 失同步
+      FUSE(sdcardfs) 目录缓存与底层 ext4 security.selinux xattr 失同步，表现为“名字还在（getdents 可见）、实体不可达（stat 报 ENOENT）”。
+
+核心结论：毒文件永久不可访问、不可删除（非 root 任何手段无效），重启无效（上下文持久化在磁盘 xattr），系统级 pm clear/卸载静默跳过。OTA 推送无法修复已产生的毒文件（详见第 8.4 节），唯一确定性修复路径为 root 后删除/重打标签，或恢复出厂设置。
+
+本报告已对设备当前状态进行完整取证（2026-11-16 实测），所有关键事实均经 adb shell 验证。
+
+---
+
+2. 症状与业务影响
+
+项 描述
+用户感知 QQ「动态」页小游戏区域白屏，进度条停在 5%，持续约 3 个月
+影响功能 小游戏容器（com.tencent.mobileqq.minigame.ui.GameActivity1，运行于 :mini3 子进程）完全不可用
+崩溃日志 com.tencent.qqmini.sdk.cache.DiskLruCache 初始化失败后被永久 close，复现期间共 120 次 java.lang.IllegalStateException: cache is closed
+缓存目录 /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ/diskcache/（毒树内，不可访问）
+用户已尝试 重启 ×N、QQ 清除缓存、pm clear、卸载重装 ×2、隔离新建空目录、整树改名——全部无效
+
+---
+
+3. 毒文件来源分析
+
+3.1 uid 迁移完整时间线
+
+时间 事件 uid 10200 持有者
+≤ 2025-05-29 早期 QQ 实例在 uid 10200 下创建外部存储树（Access 时间戳：MobileQQ 2025-05-29，mini 2025-06-05） 早期 QQ 实例（uid 10200）
+2026-05-07 mini 目录最后修改（Modify 时间戳） QQ（uid 10200）
+2026-10-06 photo 目录最后修改 QQ（uid 10200）
+2026-10-10 09:06~09:10 QQ 重装，外部数据树集中修改 QQ 获得新 uid 10221
+2026-11-12 16:35 用户执行 pm clear，外部毒目录未被删除 QQ uid 10221
+2026-11-12 17:31 用户卸载重装 QQ QQ uid 10226
+2026-11-16 11:23 本应用 AiSuPass 安装，系统分配 uid 10200 org.supass.ai_su_pass（uid 10200）
+
+关键事实：
+
+· uid 10200 已被释放并重新分配给新应用（AiSuPass），但毒目录的 SELinux category c200 仍绑定旧 QQ 环境。
+· 即使 AiSuPass 持有 uid 10200 且 SELinux category 也是 c200，FBE 密钥上下文仍绑定旧 QQ 的加密环境，AiSuPass 无法解密/访问毒文件。
+· 当前 QQ（uid 10226, c226）因 SELinux 跨 category + FBE 密钥不匹配，双重不可访问。
+
+3.2 SELinux 上下文证据（ls -laZ 实测，2026-11-16）
+
+```text
+drwxrws---  u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-11-12 18:59  .
+drwxrws---  u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0                      8192  2026-11-16 08:36  ..
+drwxrws---  u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-11-12 18:59  MobileQQ
+drwxrws---  u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-10-10 09:10  QQ_Favorite
+drwxrwxrwx  u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-11-16 08:36  QQfile_recv
+drwxrws---  u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0:c226,c256,c512,c768  3452  2026-11-12 18:50  log
+drwxrws---  u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-05-07 16:55  mini
+drwxrws---  u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0:c226,c256,c512,c768  3452  2026-11-12 17:34  wxminiapp
+```
+
+· 毒目录（MobileQQ、mini、QQ_Favorite、QQfile_recv）：属主 u0_a200，SELinux category c200。
+· 新目录（log、wxminiapp）：属主 u0_a226，SELinux category c226。
+· c226 ≠ c200，SELinux enforcing 模式下跨 category 访问被拒。
+
+3.3 毒文件完整清单（stat + ls -laZ 实测）
+
+表中 Modify 时间为 2026-11-16 复验记录；第 11 节为首次取证原始快照。
+
+路径 属主 SELinux ctx 最早 Access 最后 Modify 状态
+Tencent/MobileQQ/ u0_a200 c200 2025-05-29 2026-11-16 13:03 毒（目录可 stat，子文件不可）
+Tencent/MobileQQ/.sticker_recommended_pics/ u0_a200 c200 — 2026-10-09 19:37 毒
+Tencent/MobileQQ/chatpic/ u0_a200 c200 — 2026-10-10 09:10 毒
+Tencent/MobileQQ/pddata/ u0_a200 c200 — 2026-10-10 09:10 毒
+Tencent/MobileQQ/photo/ u0_a200 c200 — 2026-10-06 16:49 毒
+Tencent/MobileQQ/shortvideo/ u0_a200 c200 — 2026-10-10 09:10 毒
+Tencent/MobileQQ/diskcache_broken_quarantine/ u0_a200 c200 — 2026-11-12 17:13 毒（14 个 Cache_*.tmp 全部 stat 失败）
+Tencent/mini/ u0_a200 c200 2025-06-05 2026-05-07 毒
+Tencent/mini/files/.../usr/gamecaches/ u0_a200 c200 — 2026-10-10 09:10 毒（audio/delayRes/extraRes/mainscene/petdog/plant 6 子目录）
+Tencent/QQ_Favorite/ u0_a200 c200 2025-06-05 2026-11-16 13:03 毒（2 个 .jpg 全部 stat 失败）
+Tencent/QQfile_recv/ u0_a200 c200 2025-05-29 2026-11-16 08:36 未毒（权限 777，所有上下文可访问）
+
+3.4 毒文件的文件系统行为（shell uid 2000 下实测，2026-11-16 复验）
+
+对 Tencent/QQ_Favorite/（drwxrws---, u0_a200:ext_data_rw, c200）进行完整操作验证：
+
+操作 命令 结果 分析
+列目录（getdents） ls .../QQ_Favorite/ 正常列出 2 个 .jpg 文件名 FUSE 目录缓存仍保留旧文件名
+stat 单个文件 stat .../4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg No such file or directory（exit=1） FBE 密钥上下文失效，inode 不可达
+读文件 head .../4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg 失败，ENOENT/EACCES 同上
+rm -f 删除 rm -f .../4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg exit=0（不报错），但文件仍在 unlink 被内核拒绝，-f 抑制了错误报告，静默失败
+在毒目录建新文件 echo "test_write" > .../QQ_Favorite/test_new_file 成功（exit=0） 新文件由当前 shell FBE 密钥上下文保护，正常创建
+读新建文件 cat .../QQ_Favorite/test_new_file 成功，输出 test_write 新文件 stat/read 均正常
+删除新建文件 rm .../QQ_Favorite/test_new_file 成功（exit=0） 新文件可正常删除
+ls -la 对比 ls -la .../QQ_Favorite/ 旧文件显示 -?????????，新文件显示正常 getdents 可见但 stat 失败，与 getdents 结果矛盾
+
+行为特征总结：
+
+· getdents 可见（旧文件名在目录缓存中）。
+· stat/unlink/read 报 ENOENT/EACCES（FBE 密钥上下文失效，inode 不可达）。
+· 目录可写，新文件 stat/read/unlink 均正常（新文件用当前 FBE 密钥）。
+· 与 FBE 密钥上下文失效 + SELinux 跨 category + FUSE 缓存与 ext4 失同步三层机制一致。
+· 重启无效：上下文持久化在磁盘 xattr。
+· 唯一能访问/删除旧文件的上下文是 root。
+
+3.5 HONOR uid 分配策略问题
+
+· 规则实测为“高水位 +1”而非“最低可用位”：卸载 QQ（释放 10221）后重装，系统分配 10226，而 10197/10200/10201 均为空闲（pm list packages --uid 逐一验证）。
+· uid 10200 被释放后重新分配给新应用（AiSuPass），但毒目录的 FBE 密钥上下文和 SELinux c200 category 未被更新。
+· 即使 AiSuPass 持有 uid 10200 且 SELinux category 也是 c200，FBE 密钥上下文仍绑定旧 QQ 的加密环境，AiSuPass 无法访问毒文件。
+· 推论：即使反复卸载重装 QQ，QQ 永远拿不到毒文件属主 10200，旧树永远是孤儿，无法通过重装自愈——这是用户 3 个月内多次重装均无效的直接原因。
+
+---
+
+4. 日志证据（logcat，2026-11-12 采集）
+
+采集时设备 persist.log.tag 被 HONOR 省电策略设为 S（静默），改为 N 后方可取证。2026-11-16 复验时 persist.log.tag=E。
+
+```text
+# 1) 缓存初始化失败（:mini3, 17:00:06, uid 10221 期间）
+W/System.err(20018): java.io.FileNotFoundException:
+  /storage/emulated/0/Android/data/com.tencent.mobileqq/Tencent/MobileQQ/diskcache/Cache_7a321e263da24bce.tmp:
+  open failed: EACCES (Permission denied)
+W/System.err(20018): java.lang.IllegalStateException: cache is closed
+    at com.tencent.qqmini.sdk.cache.DiskLruCache.checkNotClosed
+    at com.tencent.qqmini.sdk.cache.DiskLruCache.flush
+    at com.tencent.qqmini.sdk.cache.Storage.flushCache   # ×120 次
+
+# 2) 树级污染的实时验证（17:19 新建空目录后, 17:20:45, QQ uid=10221）
+W/System.err(13585): java.io.FileNotFoundException:
+  /storage/emulated/0/Android/data/com.tencent.mobileqq/Tencent/MobileQQ/diskcache/Cache_655f1e514c99e9ff.tmp:
+  open failed: EACCES (Permission denied)     # 该文件为 QQ 刚刚自行创建
+
+# 3) 新 uid 10226 下症状复现（18:21:59, 用户第三次测试时刻）
+W/System.err(30654): java.lang.IllegalStateException: cache is closed   # 再次出现
+
+# 4) 系统级删除失效：16:35 pm clear 后，毒目录 mtime 仍为 2026-10-10 09:10，
+#    文件仍在；卸载重装（17:31）后毒树完整保留。
+```
+
+树级污染的关键证据（第 2 条）：QQ 在毒树内自己创建的文件立刻 EACCES。这证明毒是树级的——不是单个文件损坏，而是整棵目录树的 FBE 密钥上下文 + SELinux category 都绑定了旧 uid 10200，新 uid（10221/10226）在该树下创建的继承旧上下文的文件同样不可访问。
+
+---
+
+5. 已尝试的修复（全部失败，附原因）
+
+# 手段 结果 失败原因
+1 重启（用户 3 个月内多次） 无效 毒上下文（FBE 密钥 + SELinux xattr）持久化在磁盘，重启不重置
+2 QQ 内/系统「清除缓存」 无效 应用自身 c226 无法访问 c200 毒目录 + FBE 密钥不匹配
+3 pm clear com.tencent.mobileqq（Shizuku） 内部数据清空；外部毒文件删除被拒（静默跳过） 系统对不可访问文件静默跳过，不报错
+4 卸载 + 重装 QQ ×2 uid 10221 → 10226，毒树仍属 10200（c200），症状照旧 HONOR 高水位 uid 分配，旧 uid 不回收
+5 隔离：新建空 diskcache 目录供 QQ 重建 失败：QQ 在毒树内新建文件即 EACCES 树级 FBE/SELinux 上下文继承，新文件也绑定旧 uid
+6 整树 mv 改名 失败：rename 不生效、递归复制遇 ENOENT FUSE 缓存与 ext4 失同步，rename 跨 FBE 密钥上下文
+7 尝试通过 AiSuPass 应用提权 失败：exploit payload 目录无 HONOR ALT-AN00 匹配 本应用目录仅覆盖 Google/Samsung 机型
+
+附：隔离操作产生的半成品目录已清理；用户本地文件 QQfile_recv 共 3.5K，已备份至 /sdcard/Download/QQfile_recv_backup_20261112/。
+
+---
+
+6. 附带观察（非主因，噪音级，供参考）
+
+1. HONOR SELinux 收紧：beacon（腾讯风控 SDK）反复被拒 search /sys/block（sysfs_block，每 5s × 3 线程）、wlogin 被拒读 /proc/net/unix、/proc/version。未观测到与卡顿的因果，但建议 HONOR 关注对三方应用设备指纹采集的兼容策略。
+2. QZone feed 数据空：:qzone 进程 QzoneVipInfo.convertJsonToMap NPE（服务端返回空 JSON），TVKPlayer[TVKUrlConfig] 解析空 JSON。
+3. 腾讯旧资源 URL 404：https://d3g.qq.com/sngapp/app/update/20200113193058_6341/qzoneuploadso.zip（2020 年资产，下载器按策略重试 8 次后记 404）。
+4. 设备日志级别默认静默（persist.log.tag=S，2026-11-16 复验时为 E）：严重影响可诊断性，疑与 HONOR 省电（persist.sys.ultra_power=1）联动。
+5. KernelSU 管理器已安装但无 root：设备上 me.weishu.kernelsu 已安装，但 su 命令不可用（Cannot run program "su": error=2），说明 KernelSU 内核模块未加载。
+6. /data/media/0/ 路径需 root：shell uid 2000 无法直接访问 /data/media/0/（Permission denied），底层 ext4 操作需 root 权限。
+
+---
+
+7. 根因结论
+
+毒文件的不可访问/不可删除是三层机制叠加的结果：
+
+1. 主因 — FBE 密钥上下文失效
+   · QQ 旧 uid 10200 创建的外部存储树，FBE 密钥上下文绑定 uid 10200 的应用环境。
+   · uid 10200 释放后（QQ 重装获得新 uid），FBE 密钥上下文失效。
+   · 内核对旧 inode 的 stat/read/open/unlink 返回 ENOENT/EACCES。
+   · getdents（列目录）仍可见文件名（FUSE 目录缓存），但实际 inode 不可达。
+   · 在毒目录内新建的文件由当前 uid 的 FBE 密钥上下文保护，可正常读写。
+   · 即使新应用（AiSuPass）持有 uid 10200，FBE 密钥上下文仍绑定旧 QQ，无法解密。
+2. 叠加因素 — SELinux MLS category 未随 uid 迁移更新
+   · 毒目录 SELinux category c200（绑定 uid 10200），QQ 当前 c226（绑定 uid 10226）。
+   · enforcing 模式下跨 category 访问被拒。
+   · 但实测 shell（uid 2000）可写入毒目录并读取新文件，说明 SELinux 并非唯一阻断机制。
+   · SELinux category 未更新导致系统卸载/清数据路径无法跨 category 删除旧文件。
+3. 表现层 — FUSE 缓存与 ext4 失同步
+   · FUSE(sdcardfs) 目录缓存保留旧文件名（getdents 可见）。
+   · 底层 ext4 security.selinux xattr 仍为 c200，FBE 密钥上下文失效。
+   · 表现为“名字还在、实体不可达”。
+   · rm -f 返回 0 但文件未删除（unlink 被内核拒绝，-f 抑制错误报告）。
+4. HONOR uid 高水位分配策略使“卸载重装”无法回收旧 uid，自愈路径不存在。
+5. 系统级数据删除（pm clear / 卸载）对不可访问文件采取静默跳过，未给用户任何提示或修复建议。
+
+---
+
+8. 修复建议
+
+8.1 用户侧（确定性）：恢复出厂设置
+
+userdata 格式化 + FBE 重新初始化 + SELinux 上下文重建后毒 inode 物理消失；重装 QQ/微信并重新登录。
+重置前需备份：HONOR 云备份 + 微信 PC 迁移。
+
+8.2 用户侧（保数据）：root 后清理
+
+HONOR DevKit 解锁 Bootloader → Magisk/KernelSU →
+
+```bash
+# 方案 B1：删除毒树（最干净，推荐）
+rm -rf /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ
+rm -rf /sdcard/Android/data/com.tencent.mobileqq/Tencent/mini
+rm -rf /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite
+
+# 方案 B2：底层路径操作（需 root，/data/media/0/ 非 root 不可访问）
+rm -rf /data/media/0/Android/data/com.tencent.mobileqq/Tencent/MobileQQ
+rm -rf /data/media/0/Android/data/com.tencent.mobileqq/Tencent/mini
+rm -rf /data/media/0/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite
+
+# 方案 B3：重打 SELinux 标签（保留文件内容，仅修复元数据）
+# 注意：此方案可能无法完全修复 FBE 密钥失效问题，建议优先 B1/B2
+chcon -R -u system_u -r object_r -l s0 \
+  /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ
+chcon -R -u system_u -r object_r -l s0 \
+  /sdcard/Android/data/com.tencent.mobileqq/Tencent/mini
+chcon -R -u system_u -r object_r -l s0 \
+  /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite
+```
+
+方案 B3 的 chcon 仅修复 SELinux 标签，无法修复 FBE 密钥上下文失效。如果 FBE 密钥是主因（实测支持），则 B1/B2 的删除方案更可靠。
+
+8.3 厂商侧问题清单
+
+# 问题 建议
+C1 FBE 密钥上下文随 uid 释放而失效，旧文件永久不可访问/删除 ① 应用卸载时，系统应按包名强制删除 /sdcard/Android/data/<pkg>/ 下所有文件（含跨 uid/FBE 密钥上下文）；② 或提供系统级工具，在 uid 迁移时自动重新加密/迁移旧文件到新 uid 的 FBE 密钥上下文
+C2 SELinux MLS category 未随 uid 迁移更新 应用 uid 变更后，系统应自动更新外部私有存储目录的 SELinux category 到新 uid；或卸载时强制清除旧 category 目录
+C3 uid 分配策略：高水位 +1 导致旧 uid 无法回收，“重装”无自愈能力 建议空闲 uid 可被新应用回收（最低可用位）；或至少在卸载时按包名清理残留的旧 uid 外部数据
+C4 系统级删除静默失败：pm clear / 应用卸载时，对不可访问的外部文件采取静默跳过，用户无感知 删除失败时应向用户弹窗提示“部分数据无法清除，建议恢复出厂”；或 pm clear 后自动检查并报告残留文件
+C5 FUSE 缓存与 ext4 失同步：getdents 可见但 stat 报 ENOENT，rm -f 静默失败 排查 FUSE 目录缓存与底层 ext4 inode 状态的同步机制，确保 getdents 结果与 stat 结果一致
+C6 persist.log.tag 静默日志级别与省电联动 persist.log.tag=S 严重影响可诊断性，建议提供开发者选项或 ADB 命令恢复日志级别
+
+8.4 厂商侧 OTA 修复可行性分析
+
+8.4.1 核心结论：现有 OTA 机制无法修复已产生的毒文件
+
+HONOR 的 OTA 升级（包括 MagicOS 系统更新）只更新 system/vendor/product 分区，不动 userdata。毒文件位于 /data/media/0/Android/data/com.tencent.mobileqq/...（即 userdata 分区），OTA 升级后：
+
+· FBE 密钥上下文不变（仍绑定旧 uid 10200）
+· SELinux xattr 不变（仍为 c200）
+· 文件 inode 不变
+· 毒树原样保留，症状继续
+
+8.4.2 即使 OTA 更新 SELinux 策略或内核模块
+
+假设场景 能否修复 原因
+OTA 更新 SELinux policy（允许 c226 访问 c200） ⚠️ 部分缓解 SELinux 跨 category 拒绝被解除，但 FBE 密钥上下文仍绑定旧 uid，文件数据仍不可解密，read 仍 EACCES
+OTA 更新内核 FUSE 模块 ⚠️ 部分缓解 重启后生效，但磁盘上的 xattr（security.selinux, FBE 标签）不会自动迁移，旧文件仍不可访问
+OTA 更新 PackageManagerService 卸载逻辑 ✅ 对新发问题有效 未来应用卸载时可强制清理外部存储毒文件，但无法修复已产生的毒树
+OTA 更新 uid 分配算法（最低可用位） ✅ 对新发问题有效 未来 uid 可被回收，“重装”可自愈，但无法修复已产生的毒树
+
+8.4.3 唯一能“修复”毒文件的方式
+
+方式 能否 OTA 实现 说明
+删除毒文件（rm -rf） ❌ 需要 root 执行，OTA 无法带 root 命令
+重打 SELinux 标签（chcon） ❌ 需要 root 执行，OTA 无法带 root 命令
+重新 FBE 加密（密钥迁移） ❌ 需要 FBE 密钥迁移工具，Android 标准 OTA 不支持
+格式化 userdata ⚠️ 理论可行但不可接受 等同于恢复出厂，用户数据全丢，厂商不会做
+
+8.4.4 厂商可通过 OTA 缓解的方向
+
+HONOR 如通过 OTA 缓解此类问题（不解决根因，但让未来新发生的 uid 迁移问题不再产生毒文件），可考虑：
+
+方向 说明 难度 能否 OTA 推送
+D1. 卸载时强制清理外部存储 修改 PackageManagerService/StorageManagerService，应用卸载时按包名遍历 /sdcard/Android/data/<pkg>/，对不可访问文件以 root/system 权限强制 rm -rf 中 ✅
+D2. uid 迁移时自动 re-tag 检测到应用 uid 变更后，自动将旧外部目录的 SELinux 标签 + FBE 上下文迁移到新 uid 高（涉及 FBE 密钥迁移，Android 框架不支持） ⚠️ 仅 SELinux 部分可行
+D3. 提供系统级清理工具 在设置中增加“应用数据残留清理”入口，以 system 权限扫描并清除不可访问的外部存储孤儿文件 低 ✅
+D4. uid 回收策略修改 空闲 uid 可被新应用回收（最低可用位），使重装能自愈 中（需改 UserId 分配算法） ✅
+D5. pm clear 后残留检测 + 用户提示 pm clear 完成后扫描外部存储不可访问文件，弹窗提示用户“部分数据无法清除” 低 ✅
+
+最现实的组合是 D1 + D3 + D5：卸载时强制清理 + 提供手动清理入口 + pm clear 后残留检测。这三个不需要 root，不需要格式化，OTA 推送即可生效。
+
+需特别说明：上述 D1~D5 仅能预防未来问题，无法修复当前已产生的毒树。当前毒树的唯一修复路径仍然是 root 删除（方案 8.2）或恢复出厂（方案 8.1）。
+
+---
+
+9. 证据文件清单
+
+文件 内容
+设备 /data/local/tmp/qq_dongtai_repro.log 全程 logcat（main/system/crash/events，~100MB）
+设备 /data/local/tmp/newqq.log 新 uid(10226) 复现片段
+本机 /var/minis/workspace/qq_diag/qq_pid.log QQ 全进程日志过滤版（~1MB）
+本机 /var/minis/workspace/qq_diag/analyze1~4.py 可复现的分析脚本
+/sdcard/Download/QQfile_recv_backup_20261112/ 用户本地 QQ 文件备份（3.5K）
+本报告第 11 节 2026-11-16 完整取证记录
+
+---
+
+10. 关键命令（可复现）
+
+```bash
+# 查看毒目录属主和 SELinux 上下文
+ls -laZ /sdcard/Android/data/com.tencent.mobileqq/Tencent/
+
+# 查看毒目录 stat 详情
+stat /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ
+stat /sdcard/Android/data/com.tencent.mobileqq/Tencent/mini
+stat /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite
+
+# 查看 uid 10200 当前持有者
+pm list packages --uid 10200
+
+# 查看 QQ 当前 uid
+dumpsys package com.tencent.mobileqq | grep appId=
+
+# 查看 SELinux 模式
+cat /sys/fs/selinux/enforce
+
+# 查看毒文件 stat 失败
+ls -la /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ/diskcache_broken_quarantine/
+ls -la /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite/
+
+# 验证 stat 单个毒文件
+stat /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite/4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg
+# 预期输出: No such file or directory (exit=1)
+
+# 验证 rm -f 静默失败
+rm -f /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite/4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg
+echo $?   # 预期: 0
+
+# 查看设备日志级别
+getprop persist.log.tag
+```
+
+---
+
+11. 附：2026-11-16 完整取证记录（原始输出）
+
+以下为 2026-11-16 通过 adb shell（uid 2000）执行的命令及原始输出，供厂商复现验证。第 11.1~11.11 为首次取证快照；第 11.12 为毒目录内文件操作行为验证。
+
+11.1 ls -laZ /sdcard/Android/data/com.tencent.mobileqq/Tencent/
+
+```text
+total 32
+drwxrws--- 8 u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-11-12 18:59 .
+drwxrws--- 7 u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0                      8192  2026-11-16 08:36 ..
+drwxrws--- 8 u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-11-12 18:59 MobileQQ
+drwxrws--- 2 u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-10-10 09:10 QQ_Favorite
+drwxrwxrwx 8 u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-11-16 08:36 QQfile_recv
+drwxrws--- 2 u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0:c226,c256,c512,c768  3452  2026-11-12 18:50 log
+drwxrws--- 3 u0_a200 ext_data_rw u:object_r:media_rw_data_file:s0:c200,c256,c512,c768  3444  2026-05-07 16:55 mini
+drwxrws--- 3 u0_a226 ext_data_rw u:object_r:media_rw_data_file:s0:c226,c256,c512,c768  3452  2026-11-12 17:34 wxminiapp
+```
+
+11.2 stat /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ
+
+```text
+  File: /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ
+  Size: 3444	 Blocks: 7	 IO Blocks: 512	directory
+Device: fd19h/64793d	 Inode: 25241	 Links: 8	 Device type: 0,0
+Access: (2770/drwxrws---)	Uid: (10200/ u0_a200)	Gid: ( 1078/ext_data_rw)
+Access: 2025-05-29 18:57:03.692174421 +0800
+Modify: 2026-11-12 18:59:52.267485596 +0800
+Change: 2026-11-12 18:59:52.267485596 +0800
+```
+
+11.3 stat /sdcard/Android/data/com.tencent.mobileqq/Tencent/mini
+
+```text
+  File: /sdcard/Android/data/com.tencent.mobileqq/Tencent/mini
+  Size: 3444	 Blocks: 7	 IO Blocks: 512	directory
+Device: fd19h/64793d	 Inode: 222319	 Links: 3	 Device type: 0,0
+Access: (2770/drwxrws---)	Uid: (10200/ u0_a200)	Gid: ( 1078/ext_data_rw)
+Access: 2025-06-05 10:31:03.796811027 +0800
+Modify: 2026-05-07 16:55:28.320476827 +0800
+Change: 2026-05-07 16:55:28.320476827 +0800
+```
+
+11.4 stat /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite
+
+```text
+  File: /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite
+  Size: 3444	 Blocks: 7	 IO Blocks: 512	directory
+Device: fd19h/64793d	 Inode: 222825	 Links: 2	 Device type: 0,0
+Access: (2770/drwxrws---)	Uid: (10200/ u0_a200)	Gid: ( 1078/ext_data_rw)
+Access: 2025-06-05 10:31:11.436811024 +0800
+Modify: 2026-10-10 09:10:22.495726489 +0800
+Change: 2026-10-10 09:10:22.495726489 +0800
+```
+
+11.5 pm list packages --uid 10200
+
+```text
+package:org.supass.ai_su_pass uid:10200
+```
+
+11.6 dumpsys package com.tencent.mobileqq | grep appId=
+
+```text
+    appId=10226
+```
+
+11.7 cat /sys/fs/selinux/enforce
+
+```text
+1
+```
+
+11.8 ls -la /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ/diskcache_broken_quarantine/
+
+```text
+total 15
+drwxrws--- 2 u0_a200 ext_data_rw 57344 2026-11-12 17:13 .
+drwxrws--- 8 u0_a200 ext_data_rw  3444 2026-11-12 18:59 ..
+-????????? ? ?       ?               ?                ? Cache_-10af43258e46f0d8
+-????????? ? ?       ?               ?                ? Cache_-1ab775b95898edc8
+-????????? ? ?       ?               ?                ? Cache_-50426820a8670f4e
+-????????? ? ?       ?               ?                ? Cache_-5491daa6a7a42f56
+-????????? ? ?       ?               ?                ? Cache_-5794a7b8d38b4b13
+-????????? ? ?       ?               ?                ? Cache_-5a76283284df5ac9
+-????????? ? ?       ?               ?                ? Cache_-7a813aea5ee80377
+-????????? ? ?       ?               ?                ? Cache_-b587cd495c9c80
+-????????? ? ?       ?               ?                ? Cache_-e8258407c5effce
+-????????? ? ?       ?               ?                ? Cache_33f14aefc91bab8e
+-????????? ? ?       ?               ?                ? Cache_3dba6319cdc573d8
+-????????? ? ?       ?               ?                ? Cache_500ef2894fa5537a
+-????????? ? ?       ?               ?                ? Cache_6828a3bcd22009fc
+-????????? ? ?       ?               ?                ? Cache_7ce3a34d1187c840
+```
+
+11.9 ls -la /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite/
+
+```text
+total 6
+drwxrws--- 2 u0_a200 ext_data_rw  3444 2026-10-10 09:10 .
+drwxrws--- 8 u0_a226 ext_data_rw  3444 2026-11-12 18:59 ..
+-????????? ? ?       ?              ?                ? 4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg
+-????????? ? ?       ?              ?                ? 427305A4E1EEE539E45275D75A531406E5BA2C.jpg
+```
+
+11.10 getprop persist.log.tag
+
+```text
+E
+```
+
+11.11 设备环境信息
+
+```text
+model:        HONOR ALT-AN00
+osVersion:    Android 14
+kernelVersion:5.10.252-android12-9-g839eb53a56c3
+securityPatch:2026-10-01
+buildNumber:  ALT-AN00 8.0.0.218(C00E203R106P1)
+apiLevel:     34
+cpuAbi:       arm64-v8a
+SELinux:      enforcing
+```
+
+11.12 毒目录内文件操作行为验证（QQ_Favorite/，shell uid 2000）
+
+```text
+# 列目录：getdents 可见
+$ ls .../QQ_Favorite/
+4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg
+427305A4E1EEE539E45275D75A531406E5BA2C.jpg
+
+# stat 旧文件：inode 不可达
+$ stat .../QQ_Favorite/4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg
+No such file or directory
+exit=1
+
+# rm -f 旧文件：静默失败，文件仍在
+$ rm -f .../QQ_Favorite/4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg
+exit=0
+$ ls .../QQ_Favorite/
+4273055886D4AD83D5DFDE9D2BD32E3A998A89.jpg
+427305A4E1EEE539E45275D75A531406E5BA2C.jpg
+
+# 在毒目录内新建文件：成功，且可读可删
+$ echo "test_write" > .../QQ_Favorite/test_new_file
+exit=0
+$ cat .../QQ_Favorite/test_new_file
+test_write
+$ rm .../QQ_Favorite/test_new_file
+exit=0
+```
+
+---
+
+报告结束。

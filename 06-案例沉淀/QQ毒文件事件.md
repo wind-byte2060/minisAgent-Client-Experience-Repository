@@ -2,80 +2,98 @@
 type: case
 domain: 移动端安全 / 文件系统
 date: 2026-11-12
-updated: 2026-11-26
+updated: 2026-11-29
 status: active
-sources: POISON_FILES_TECH_REPORT.md（2026-11-12）
+sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）
 tags: [case, mobile-security, filesystem]
 ---
 
 # QQ 毒文件事件（Android 外部私有存储孤儿数据树）
 
 ## 摘要
-HONOR ALT-AN00（Android 14 / MagicOS，SELinux enforcing）上，QQ 的「动态」页小游戏容器持续卡在 5% 进度条 + 白屏，约 3 个月。
-**根因**：应用 uid 变更后（10200 → 10221 → 10226），其外部私有存储中属主为已释放 uid 的旧数据树成为「孤儿」——FBE/SELinux 安全上下文绑定旧 uid，对 root 以外的一切上下文 stat/open/unlink/read 全部失败；且树内新建文件也立即不可达（树级上下文继承）。叠加厂商 uid「高水位 +1」分配策略，**卸载重装永远拿不回旧 uid，无自愈路径**。
-**唯一确定性修复**：恢复出厂（userdata 格式化 + FBE 重建）或 root 后删除/重打标签。
+HONOR ALT-AN00（Android 14 / MagicOS 8.0，SELinux enforcing）上，QQ「动态」页小游戏容器持续卡 5% 进度条 + 白屏约 3 个月。
+**根因（REV3 三层分解，声明强度见下文分层）**：QQ uid 变更后（10200 → 10221 → 10226），其外部私有存储中属主为旧 uid 的整棵数据树成为「孤儿毒树」——FBE 密钥上下文绑定旧 uid 环境（主因，推断级）+ SELinux MLS category c200 未随 uid 迁移更新（叠加，`ls -laZ` 实证）+ FUSE 目录缓存与 ext4 失同步（表现层，实证现象）；且树内新建文件继承旧上下文立即不可达（**树级**，logcat + 11.12 行为验证实证）。叠加 HONOR uid「高水位 +1」分配策略，**卸载重装永远拿不回旧 uid，无自愈路径**；REV3 复验又证：uid 10200 虽已被新应用 AiSuPass 接管，同一编号也无法访问毒文件——访问权绑定的是加密上下文而非编号。
+**唯一确定性修复（存量）**：恢复出厂（userdata 格式化 + FBE 重建）或 root 后删除/重打标签；**机制类修复（OTA）只能防增量，无法修复已产生的毒树**（REV3 §8.4 分析）。
 
-## 事实与证据（可核对，采集于 2026-11-12）
+## 事实与证据（11-12 首采 + 11-16 REV3 复验，均 adb shell 实测）
 
-### uid 迁移
-| 时间 | 事件 | QQ 的 uid |
+### uid 迁移时间线
+| 时间 | 事件 | uid 10200 持有者 |
 |---|---|---|
-| ≤ 2026-10-06 | 旧 QQ 实例创建 `Tencent/MobileQQ` 等外部数据树 | u0_a200 (uid 10200) |
-| 2026-10-10 09:11 | QQ 重装，拿到新 uid | u0_a221 (10221) |
-| 2026-11-12 17:31 | 卸载重装 | **u0_a226 (10226)** |
+| ≤ 2025-06-05 | 旧 QQ 实例在 uid 10200 下创建外部数据树（Access 时间戳 2025-05-29 / 06-05） | 早期 QQ 实例 |
+| 2026-05-07 | mini 目录最后 Modify | QQ (10200) |
+| 2026-10-10 09:10 | QQ 重装，外部树集中修改 | QQ 获得 10221 |
+| 2026-11-12 16:35 | 用户 pm clear，外部毒目录未被删除 | QQ (10221) |
+| 2026-11-12 17:31 | 卸载重装 | **QQ (10226)** |
+| 2026-11-16 11:23 | AiSuPass（org.supass.ai_su_pass）安装，系统分配 uid 10200 | AiSuPass |
 
-- 孤儿树：`/sdcard/Android/data/com.tencent.mobileqq/Tencent/{MobileQQ, mini, QQ_Favorite}`，属主 u0_a200。
-- `pm list packages --uid 10200` → 空：**uid 10200 已无任何应用持有**。
-- uid 分配实测为「高水位 +1」而非「最低可用位」：10197/10200/10201 空闲，重装仍拿到 10226。
+- 11-12 时点 `pm list packages --uid 10200` → 空（旧案例记录）；**11-16 复验 → `org.supass.ai_su_pass uid:10200`**：uid 10200 已被释放并重新分配。
+- uid 分配实测为「高水位 +1」而非最低可用位：10197/10200/10201 空闲，卸载 QQ（释放 10221）重装仍拿到 10226。
+- 关键推论（REV3）：即使 AiSuPass 持有 uid 10200 且 SELinux category 同为 c200，FBE 密钥上下文仍绑定旧 QQ 加密环境，AiSuPass 同样无法访问毒文件——**编号复用 ≠ 凭据恢复**。
 
-### 毒文件行为（shell uid 2000 / Shizuku 实测）
+### SELinux 上下文（REV3 §3.2，`ls -laZ` 实测）
+- 毒目录（MobileQQ / mini / QQ_Favorite / QQfile_recv）：属主 u0_a200，ctx `u:object_r:media_rw_data_file:s0:c200,c256,c512,c768`。
+- 新目录（log / wxminiapp）：属主 u0_a226，category c226。c226 ≠ c200，enforcing 下跨 category 访问被拒。
+- 完整毒文件清单（11 项，路径/属主/ctx/Access/Modify/毒与否）见报告 §3.3 与第 11 节取证。
+
+### 毒文件行为（shell uid 2000；11-12 首采 + 11-16 REV3 §3.4/§11.12 复验）
 | 操作 | 结果 |
 |---|---|
-| `ls`（getdents） | 正常列出 13 个 `Cache_*.tmp` |
-| `ls -la`（stat） | 全部 `-?????????`（stat 失败，EACCES） |
-| `head`（read） | 失败，EACCES/ENOENT |
-| `rm -f`（unlink） | 静默失败，文件仍在；去 -f 报 ENOENT（与 getdents 矛盾） |
-| `touch` 同目录建新文件 | **成功且新文件 stat 正常** |
-| QQ（新 uid）在该树写新文件 | **立刻 EACCES**（17:20:45 logcat 实证）——毒在**树级** |
+| `ls`（getdents） | 正常列出旧文件名（FUSE 目录缓存保留） |
+| `ls -la` / `stat` | 旧文件 `-?????????`，stat 报 ENOENT/EACCES（inode 不可达） |
+| `head`（read） | 失败 ENOENT/EACCES |
+| `rm -f`（unlink） | exit=0 但文件仍在（-f 抑制错误报告，静默失败） |
+| 毒目录内建新文件 | 成功，且新文件 stat/read/unlink 均正常（新文件走当前 FBE 密钥） |
+| QQ（新 uid）在毒树内建文件 | **立刻 EACCES**（17:20:45 logcat 实证）——毒在**树级** |
 
-### logcat 关键证据（原 `persist.log.tag=S` 静默级别，改 N 后方可取证）
+### logcat 关键证据（采集时 `persist.log.tag=S` 静默，改 N 后取证；11-16 复验时已为 E）
 ```
-W/System.err: java.io.FileNotFoundException:
-  /storage/emulated/0/.../diskcache/Cache_7a321e263da24bce.tmp: open failed: EACCES
+W/System.err: java.io.FileNotFoundException: .../diskcache/Cache_7a321e263da24bce.tmp: open failed: EACCES
 W/System.err: java.lang.IllegalStateException: cache is closed   # DiskLruCache ×120 次
 ```
+树级污染决定性证据：QQ 在毒树内**自己刚创建**的文件立刻 EACCES（REV3 §4 第 2 条）——不是单文件损坏，是整棵树的上下文继承了旧 uid。
 
 ### 已尝试修复（全部失败）
-重启 ×多次 / 应用内清缓存 / `pm clear` / 卸载重装 ×2 / 隔离新建空目录 / 整树 mv 改名——均无效。原因：毒上下文持久在磁盘 xattr，系统级删除对不可访问文件**静默跳过**。
+重启 ×多次 / 清缓存 / `pm clear`（外部毒文件静默跳过）/ 卸载重装 ×2（10221→10226，毒树仍属 10200）/ 隔离新建空目录（树级继承即 EACCES）/ 整树 mv 改名（FUSE 失同步，rename 不生效）/ AiSuPass 提权尝试（exploit 目录无 HONOR 机型匹配）。
 
-## 分析链
-- **观察**：getdents 可见文件名，但 stat/unlink/read 报 EACCES/ENOENT；目录可写、新文件正常 → 与 FBE 按目录继承的加密/安全上下文 + FUSE(sdcardfs) 目录缓存与底层 ext4(seclabel) 失同步一致（**推测**，基于行为特征，非内核级实证）。
-- **机制**：文件 inode 仍存于底层 ext4，但其加密/安全上下文归属已不存在的 uid 10200 环境；内核对该 inode 的访问判定 EACCES，FUSE 层表现为「名字还在、实体不可达」。
-- **结论（已证实）**：重启无效（上下文在磁盘 xattr）；唯一可访问/删除的上下文是 root；uid 高水位策略排除自愈路径——这是用户 3 个月多次重装均无效的直接原因。
+## 根因三层分解（声明强度分层）
+1. **主因 — FBE 密钥上下文失效〔推断级〕**：毒树 FBE 密钥上下文绑定旧 uid 10200 应用环境；uid 释放后内核对旧 inode 的 stat/read/open/unlink 拒绝，getdents 仍可见。REV3 据行为特征（旧文件不可达 + 新文件正常 + 同编号新持有者仍被拒）主张 FBE 为主因——**未经内核级实证**（无 dm-crypt/FBE 密钥层直接观测），属最高概率解释而非已证事实。
+2. **叠加 — SELinux MLS category 未随 uid 迁移更新〔实证〕**：c200 vs c226 由 `ls -laZ` 直接观测；但 shell(2000) 可写入毒目录并读新文件，说明 SELinux 非唯一阻断机制。
+3. **表现层 — FUSE 缓存与 ext4 失同步〔实证现象〕**：「名字还在、实体不可达」为直接观测；「FUSE 目录缓存保留旧文件名」是其机制解释。
+4. **不可自愈**：uid 高水位分配（实证）+ 系统级删除静默跳过（pm clear 后毒目录 mtime 未变，实证）。
+5. **OTA 不可修复存量〔分析级〕**：OTA 只动 system/vendor/product，不碰 userdata；FBE 密钥/xattr/inode 均不变。已产生毒树唯一修复路径 = root 删除（B1/B2）或恢复出厂；B3 chcon 仅修 SELinux 标签，修不了 FBE 主因。
 
 ## 可迁移教训（泛化，不绑定 HONOR/QQ）
 1. **资源所有权变更后审计孤儿资源**：uid/属主/租户/集群 ID 变更或回收后，必须审计仍挂在旧属主下的数据树/卷/标签——它们会成为不可达的「毒区」。
-2. **「目录可写 vs 文件不可达」是诊断关键信号**：getdents 成功而 stat/unlink 失败，且新文件正常 → 指向上下文/加密/挂载层失同步，而非权限位问题。
-3. **先判自愈路径是否存在再选处置**：若分配策略（高水位不复用）使重操作无法回收旧身份，则「重装/重建」不是修复路径，直接跳到确定性方案（重置/root）。
-4. **系统级删除的静默跳过要主动验证**：`pm clear`/卸载等系统操作对不可访问文件会静默跳过；处置后必须回查目标是否真的消失，不默认成功。
-5. 取证前先确认日志级别（`persist.log.tag`），静默级别会让诊断完全失明。
+2. **「目录可写 vs 文件不可达」是诊断关键信号**：getdents 成功而 stat/unlink 失败且新文件正常 → 指向上下文/加密/挂载层失同步，而非权限位问题。
+3. **先判自愈路径再选处置**：分配策略（高水位不复用）使重操作无法回收旧身份时，「重装/重建」不是修复路径，直接跳到确定性方案（重置/root）。
+4. **系统级删除的静默跳过要主动回查**：`pm clear`/卸载后回查目标是否真的消失，不默认成功。
+5. **取证前先确认日志级别**（`persist.log.tag`），静默级别会让诊断完全失明。
+6. **编号复用 ≠ 凭据等价（新增，REV3 实证支持）**：身份编号被新持有者接管/重新分配，不等于旧访问权恢复——凭据/加密上下文绑定的是签发环境而非编号本身。判定手段（负向对照）：让同编号新持有者尝试访问，仍被拒 → 证明绑定在上下文层。
+7. **存量与增量修复分离（新增）**：机制类修复（系统更新/策略变更）只防增量，存量残留需要独立的一次性处置路径且常需更高权限（root/重置）；声明「已修复」必须指明覆盖的是存量、增量还是两者。
 
-> 上送关系：①②④ → [[证据控制链]]（事实分级与证据链）；③ → [[假设显式化]]（最小实验/可行性判定）。
+> 上送关系：①②④⑥ → [[证据控制链]]（事实分级、负向对照）；③ → [[假设显式化]]；⑦（含⑥的处置面）→ [[存量增量分离与残留数据审计纪律]]（02 层，2026-11-29 新建）。
 
 ## 修复/处置
-- **A 用户侧（确定性）**：恢复出厂设置（先备份），userdata 格式化 + FBE 重建，毒 inode 物理消失。
-- **B 用户侧（保数据）**：root 后 `rm -rf` 孤儿树（或对底层 `/data/media/0/...` chcon/rm）。
-- **C 厂商侧问题清单（供 HONOR 参考）**：uid 变更后旧属主文件的删除策略应可强制完成；uid 建议可回收（最低可用位）或以卸载时按包名清残留；FBE 上下文继承到新文件的 EACCES 是否策略 bug；`persist.log.tag=S` 静默日志与省电联动的可诊断性问题。
+- **A 用户侧（确定性，清数据）**：恢复出厂设置（先 HONOR 云备份 + 微信 PC 迁移），userdata 格式化 + FBE 重建。
+- **B 用户侧（保数据）**：root（HONOR DevKit 解锁 + Magisk/KernelSU）后 `rm -rf` 三棵毒树（B1 走 /sdcard 路径或 B2 走 /data/media/0/ 底层路径，后者非 root 不可达）；B3 chcon 重打标签仅修 SELinux 层，FBE 主因未除，不推荐单独使用。
+- **C 厂商侧问题清单**（REV3 §8.3，C1-C6）：uid 变更后外部存储强制清理策略、SELinux category 迁移、uid 回收（最低可用位）、删除失败用户提示、FUSE/ext4 同步、日志级别静默与省电联动。
+- **D 厂商侧 OTA 缓解方向**（REV3 §8.4，D1-D5）：最现实组合 = D1 卸载强制清理 + D3 系统级残留清理入口 + D5 pm clear 后残留检测提示——三者均可 OTA 推送，但**仅防增量**，当前毒树仍需 A/B。
+- 用户本地文件已保全：`/sdcard/Download/QQfile_recv_backup_20261112/`（3.5K，未毒目录 QQfile_recv 的备份）。
+
+## 附带观察（噪音级，非主因，REV3 §6）
+beacon SDK 被拒 search /sys/block（HONOR SELinux 收紧）；QZone 服务端空 JSON NPE；腾讯旧资源 404；KernelSU 管理器已装但 su 不可用（模块未加载）。
 
 ## 证据文件
-- 设备 `/data/local/tmp/qq_dongtai_repro.log`（全程 logcat ~100MB）、`/data/local/tmp/newqq.log`（新 uid 复现片段）
-- 本机 `/var/minis/workspace/qq_diag/qq_pid.log`、`analyze1~4.py`
-- `/sdcard/Download/QQfile_recv_backup_20261112/`（用户本地 QQ 文件备份 3.5K）
+- 设备：`/data/local/tmp/qq_dongtai_repro.log`（全程 logcat ~100MB）、`/data/local/tmp/newqq.log`（新 uid 复现片段）
+- 本机：`/var/minis/workspace/qq_diag/qq_pid.log`、`analyze1~4.py`
+- 用户数据备份：`/sdcard/Download/QQfile_recv_backup_20261112/`
+- 报告全文：`99-附件/HONOR毒文件报告REV3-20261116.txt`（含 §11 完整取证原始输出 + §10 可复现命令）
 
 可复现关键命令：
 ```sh
-pm list packages --uid 10200            # 空 → 毒树属主 uid 已释放
-dumpsys package com.tencent.mobileqq | grep appId=
-ls -la /sdcard/Android/data/com.tencent.mobileqq/Tencent/MobileQQ/diskcache/
-getprop persist.log.tag                  # S=静默（改 N 后取证）
+pm list packages --uid 10200            # 11-16：org.supass.ai_su_pass（编号已被接管）
+dumpsys package com.tencent.mobileqq | grep appId=   # 10226
+ls -la /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite/   # 旧文件 -?????????
+getprop persist.log.tag                  # S=静默 / E=仅 error，改 N 取证
 ```
