@@ -1,6 +1,6 @@
 {
-  "templates": "templates",
-  "attachmentFolderPath": "99-附件",
+  "templates": "minis Agent客户端经验沉淀/templates",
+  "attachmentFolderPath": "minis Agent客户端经验沉淀/99-附件",
   "pdfExportSettings": {
     "pageSize": "Letter",
     "landscape": false,
