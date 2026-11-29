@@ -111,11 +111,13 @@ tags: [project, memory-engineering, backup]
 事件链：用户网页端推占位提交 `de7a64d`（`today Agent`）→ 用户要求删除（沙箱强推回 `bf0fe98`）→ 用户随后网页建 PR #1（`todayAgent客户端经验沉淀池`，合并为 `57bdc11`）→ 沙箱误强推覆盖 → 用户要求删除 PR #1 痕迹 → 先强推回 `bf0fe98`，再**整线重写**（用户确认）。
 
 - 改写前快照：`shared/ai-memory-backup/AI经验沉淀-rewritten-full-20261129-1303.tar.gz`（58 .md + 附件，校验可解开）。
-- 旧线 `bf0fe98` 留两处备份：本地 `refs/original/main` → `bf0fe98`；远端分支 `inbox/agent-drop` → `bf0fe98`。
+- 旧线 `bf0fe98` 备份处：本地 `refs/original/main` → `bf0fe98` + 上述 tarball；改写时曾另建远端备份分支 `inbox/agent-drop`，**同日应用户要求删除**（见下行「旧线分支删除」段）。
 - 新 main = 单一 orphan baseline（树 = `bf0fe98` 树 + 本档案记录段；未跟踪文件不入基线）；强推后 main 线上不含 `57bdc11` / `de7a64d`。
 - GitHub 机制边界：PR #1 的页面记录无法物理删除，重写后显示为 merged 且偏离 main（diverged），丢失 main 可达性——这是能做到的最大限度。
 - 手机端 Obsidian Git 的下一次 autoPull 会 rejected（non-fast-forward）：需一次性 `Git: Git reset`（hard 到 origin/main）或删库重 clone 后恢复；沙箱侧本地 `.git` 即挂载目录本身，无需操作。
 - 踩坑（本次新增）：**共享仓库强推前必须 fetch 远端最新 head 比对**——11-29 两次强推均未 fetch，第二次直接覆盖用户网页端合并的 PR；用户在 GitHub 网页/Obsidian 侧的操作不产生本地 ref，本地 `git log` 看不到。
+
+**旧线分支删除（同日，用户要求删远端备份分支）**：远端分支 `inbox/agent-drop` 经 git 协议 `:refs/heads/inbox/agent-drop` 删除成功。踩坑记录：①REST API `DELETE /repos/…/branches/inbox/agent-drop` 对带斜杠分支名返回 404 且紧随的 `GET /branches` 仍列出该分支（响应缓存误导），一度误判"没删掉"；②git 协议 `git push --delete` 报 "remote ref does not exist" + `git ls-remote --heads` 仅列 `main` → 判定实际已删。教训上送 02 层 [[Git历史改写与共享仓库纪律]] 规则 8（双通道核对 + API 误报复核：分支级操作以 git 协议为权威通道，mutation 后不信任单次 API GET；404 可能是误报，重试前独立通道交叉验证）。旧线 `bf0fe98` 现余两处备份：本地 `refs/original/main` + 11-29 tarball 快照。
 
 ## 相关案例/规则
 
