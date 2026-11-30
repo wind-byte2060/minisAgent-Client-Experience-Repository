@@ -1,7 +1,7 @@
 ---
 type: methodology
 domain: 领域无关（Agent 技能/能力资产工程；对象可替换为 prompt、工具封装、SOP、skill 包等）
-sources: ChatGPT 12-Fragment 基线 Fragment 01（AGENT-SKILLS，泛化）
+sources: ChatGPT 12-Fragment 基线 Fragment 01（AGENT-SKILLS，泛化）；跨外部回血：Anthropic multi-agent 文 + OpenAI evals 官方（LLM-as-judge 段，2026-11-30）
 updated: 2026-11-30
 status: active
 tags: [methodology, agent, capability, skill, engineering]
@@ -28,6 +28,12 @@ tags: [methodology, agent, capability, skill, engineering]
 7. **渐进披露**：入口文件只放高频内容，细节放引用文件按需加载；引用相对路径、一层深度（→ 本库 99-附件「生成物只由源生成」同理：入口不存事实，存指针）。
 8. **逆向/移植能力资产时重建完整契约**：声明的契约、内嵌指令、资源图、触发逻辑、运行时假设、工具与依赖、权限、失败路径、验收钩子、打包约束、可观察行为——逐项重建，缺项标注未知。
 9. **操作链（速查）**：能力定义 → 意图/触发 → 输入 → 前置 → 执行 → 约束 → 失败 → 验证 → 评估 → 治理 → 生命周期。
+
+## LLM-as-judge 评估技法（规则 5 的评估端展开；2026-11-30 外部回血：Anthropic multi-agent 文 + OpenAI evals/graders 官方文档，均抓取核验）
+- **judge rubric 五维**：事实准确性 / 引用准确性 / 完整性 / 来源质量 / 工具效率——逐维给 0.0–1.0 分 + pass/fail。
+- **单次调用单 prompt 优于多 judge 投票**：一个 judge 一次出全维分数比多个 judge 分开评再聚合一致性更高（发布方口径，未独立验证，引用按 [[自报数字分栏纪律]] 分栏）。
+- **人工测试不可替代**：eval 抓不住的边缘案例（如「偏好 SEO 农场而非权威源」）必须靠人抽检兜底；黄金语料回归与 judge 自动评配合用（→ [[能力缺口审计方法论]] 黄金语料条）。
+- judge 本身的偏差（自我偏好、格式偏袒）要用已知强弱样本校准，judge 输出是证据不是结论（→ [[可信度分层]]）。
 
 ## 规范锚点（随规范更新只改此段，过期即标过期）
 **Agent Skills 规范基线（canonical，截至 2026-11-30）**：skill = 目录 + SKILL.md（YAML frontmatter + Markdown）；必填 `name`（1–64 字符，小写字母数字连字符，不首尾/连续连字符，须与父目录同名）与 `description`（1–1024 字符，非空，说明做什么 + 何时用 + 发现关键词）；可选 `license`、`compatibility`、`metadata`、`allowed-tools`（实验性，实现支持不一）；body 无规定结构（推荐步骤/示例/边缘情况）；可选目录 `scripts/`、`references/`、`assets/`；渐进披露是文档化设计模型；token/行数指引是推荐非硬要求；引用相对路径且距 SKILL.md 一层；结构校验用 canonical skills-ref validate 库。

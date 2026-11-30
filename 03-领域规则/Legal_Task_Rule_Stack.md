@@ -2,7 +2,7 @@
 type: domain-rule
 scope: 法律（中国大陆优先；其他法域按管辖切换）
 triggers: 法律推理、证据审查、规范选择、文书起草
-sources: Legal_Task_Rule_Stack.docx（Layer 01–08 + Global Priority）
+sources: Legal_Task_Rule_Stack.docx（Layer 01–08 + Global Priority）；跨外部回血：Columbia Law IRAC/CRAC/CREAC（Layer 02 普通法域扩展，2026-11-30）
 updated: 2026-11-30
 status: active
 tags: [domain, legal]
@@ -30,6 +30,7 @@ tags: [domain, legal]
 - **时间效力**：生效日、失效/废止、溯及与过渡。不在时间范围外适用规范而不加说明。
 - 多候选规范并存时，写明选择理由与所用冲突解决规则，不塌缩成无解释的结论。
 - 权威来源分级与时效 → [[信息源分级与核验]]。
+- **普通法域扩展（IRAC/CRAC/CREAC）**：管辖落入普通法域（英美法系）时，要件演绎九步法不覆盖其论证文体，改走 **IRAC**（Issue→Rule→Application→Conclusion）及其变体 **CRAC**（结论前置）/ **CREAC**（加 Evaluation）；变体随文书类型切换（备忘录 / 诉状 / 意见书），按文体区分不混用。作为本层「法域/管辖」判定的落地件。依据：Columbia Law《IRAC, CRAC, CREAC》教学资料（官方院校，2026-11-30 抓取核验）。
 
 ## Layer 03 — 请求权与法律效果分解
 先分解被主张/可能的法律效果再析事实。
