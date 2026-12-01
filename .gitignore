@@ -13,3 +13,8 @@
 # 设备个性化 UI 状态，不入库（多设备会互相覆盖）
 .obsidian/appearance.json
 .obsidian/backlink.json
+
+# 图谱生成物（可再生）：generate_graph.py 重跑即得，不入库（维护纪律 §7.3 单一真相源，12-01 审计 F-6）
+00-首页/关系图谱.png
+00-首页/关系图谱.svg
+00-首页/关系图谱.gdot

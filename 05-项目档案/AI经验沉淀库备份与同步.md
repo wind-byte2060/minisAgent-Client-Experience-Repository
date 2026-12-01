@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 执行
-updated: 2026-11-29
+updated: 2026-12-01
 tags: [project, memory-engineering, backup]
 ---
 
@@ -83,7 +83,7 @@ tags: [project, memory-engineering, backup]
 
 ## 手机端 Obsidian Git 插件配置（2026-11-27 安装）
 
-**作者口径（11-27 用户定：统一单作者）**：手机侧 Obsidian Git 设置覆盖了共享 `.git/config` 的仓库级身份（原 `minis-backup <minis-backup@local>`），全库统一记为 `wind-byte2060 <wind-byte@qq.com>`。共享 `.git` 下双作者口径不稳定（手机侧一改设置就会顶掉沙箱身份），故放弃区分。追提交来源看 commit message 口径（`chore:`/`docs(05):` 多为沙箱维护，其余为手机侧手改），不再依赖作者名。
+**作者口径（11-27 用户定：统一单作者）**：手机侧 Obsidian Git 设置覆盖了共享 `.git/config` 的仓库级身份（原 `minis-backup <minis-backup@local>`），全库统一记为 `wind-byte2060 <wind-byte@qq.com>`。〔§11 豁免注记（2026-12-01 第三方审计 F-4）：本段的昵称+邮箱明文属**所有者自有公开 GitHub 账号**，git 作者字段为历史事实不可改（11-29 定版统一单作者）；按 §11 判敏「低敏感豁免」明文保留，全文库唯一的此类豁免点，不改脱敏样式。〕共享 `.git` 下双作者口径不稳定（手机侧一改设置就会顶掉沙箱身份），故放弃区分。追提交来源看 commit message 口径（`chore:`/`docs(05):` 多为沙箱维护，其余为手机侧手改），不再依赖作者名。
 
 **插件排除项**：`.obsidian/plugins/*/data.json` 已加入 `.gitignore`（含凭据字段如 `gitServerPasswordSecret`，绝不入库）。`.obsidian/graph.json`、`.obsidian/command-palette.json` 也已排除（设备相关 UI 状态，避免多设备互相覆盖）。插件的 `main.js`/`manifest.json`/`styles.css` 入库以便跨设备插件列表同步。
 
