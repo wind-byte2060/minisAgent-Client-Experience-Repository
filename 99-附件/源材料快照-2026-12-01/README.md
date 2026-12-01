@@ -1,0 +1,29 @@
+# 源材料快照 2026-12-01：LLM/Agent 系统提示词外部档案
+
+用户指定来源，2026-12-01 抓取。两源均为**外部活材料**：本快照是当日横截面，不追更；引用结论必须带获取时间戳（见 03 层 [[LLM系统设计外部参照系]]）。
+
+## 源 1：CL4R1T4S（GitHub）
+
+- 仓库：`elder-plinius/CL4R1T4S`（独立社区 / 个人维护，非厂商官方）
+- 快照：`CL4R1T4S/repo/`（浅克隆，head `93a584765460c2fb0ad58380bba476f2149df138`，2026-12-01）
+- 内容：26 家厂商/产品目录（ANTHROPIC×17、OPENAI×18、XAI×7 等），82 文件 8.2MB；主体是系统提示词全文，含工具定义 JSON（`OPENAI/Codex_Desktop/*_Tools.json`、`ZAI/ZCode/Tools.json`、`WINDSURF/Windsurf_Tools.md`、`CURSOR/Cursor_Tools.md`）
+- 许可证：**AGPL-3.0**（LICENSE 原件已随快照保留在 `CL4R1T4S/repo/LICENSE`）
+- 内容性质：leak/extract（部分为官方披露）。**厂商素材、非官方渠道**——信息源分级按「独立社区归档（厂商素材）」，声明强度封顶于渠道核验级，不表述为厂商官方确认的设计意图。
+
+## 源 2：phistory.cc（网站）
+
+- 站点：`https://phistory.cc/`（独立社区，活档案；robots `index,follow`；未见 LICENSE，快照仅限本地非商用研究）
+- 快照：
+  - `phistory/manifest.json`（4.2MB，自网站内嵌 manifest 原样提取：15 agent × 24 variant 的版本序列、fingerprint、逐版 diff 行数、change level、zh-CN 翻译索引）
+  - `phistory/phistory-index.json`（912KB，派生索引：**全部 1985 个版本快照**的 agent/version/variant/model/发布时间/捕获时间/行数/变更级别/全文 URL）
+  - `phistory/latest-fulltext/`（24 文件 1.5MB，15 个 agent 各 variant 最新版的提示词全文）
+- 数据形态：manifest 嵌在首页 HTML 的 `<script id="manifest">` 里（无独立 manifest.json，站点 404），全文按需抓 `https://phistory.cc/<manifest 中 prompt 路径>`（curl 200 验证；Python urllib 默认 UA 会被 403，须带浏览器 UA 或用 curl）
+- 覆盖 agent：claude-code、codex、dsh（DeepSeek Harness）、antigravity、claude-tag、grokbot、grok（Grok Build）、kimi-code、mimo、openclaw、hermes、kimi、opencode、pi、omp（Oh My Pi）
+
+## 文件清单
+
+全量文件与体积：`_清单.txt`（109 行）。
+
+## 合规边界（本库 LICENSE）
+
+小范围非商用研究可用、须注明来源（本 README 即来源标注）；机器/AI 用途一律禁止——本快照仅供本库研究引用，不得进训练/RAG 管线。

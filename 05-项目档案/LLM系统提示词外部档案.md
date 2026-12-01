@@ -1,0 +1,49 @@
+---
+type: project
+phase: 探索
+updated: 2026-12-01
+sources: GitHub elder-plinius/CL4R1T4S（head 93a5847，2026-12-01 浅克隆，AGPL-3.0）；phistory.cc（manifest 内嵌 + 1985 版本索引 + 15 agent 最新版全文，2026-12-01 抓取）
+status: active
+tags: [project, llm, agent, system-prompt, external-archive]
+---
+
+# LLM 系统提示词外部档案
+
+两个外部活档案的本地快照：各家 LLM / Agent 客户端的**系统提示词与工具定义**全文。用途：理解「对方 Agent 的行为约束与能力边界」，作为本地 LLM/Agent 项目（[[本地大模型工作站部署]] / [[本地恶意软件逆向Agent]]）的对照与借鉴证据。
+
+## 来源与合规（判读前提，先读）
+
+| 源 | 性质 | 信息源分级 | 许可证 | 获取时间 |
+|---|---|---|---|---|
+| CL4R1T4S（elder-plinius） | leak/extract，部分官方披露 | 独立社区归档（厂商素材） | AGPL-3.0 | 2026-12-01 |
+| phistory.cc | 社区活档案，自动快照 + diff | 独立社区 | 未见 LICENSE | 2026-12-01 |
+
+**两源均非厂商官方渠道**。引用其结论时：声明强度封顶于「社区归档口径」，不得表述为「厂商官方设计意图」；带获取时间戳（→ [[信息源分级与核验]]、[[可信度分层]]）。本库 LICENSE 限定：仅本地非商用研究，不得进训练/RAG。
+
+## 内容清单（证据，非规则）
+
+**CL4R1T4S**（`99-附件/源材料快照-2026-12-01/CL4R1T4S/repo/`，82 文件 8.2MB）：
+26 家厂商/产品目录。体量前五：ANTHROPIC 4.5MB（17 件，含 Claude Code/Fable/Opus 各代 + 工具定义）、OPENAI 2.6MB（18 件，含 Codex_Desktop 5.6-Sol/GPT-6 提示词+工具 JSON）、ZAI 384KB、XAI 58KB、DEVIN 84KB。含 4 组工具定义 JSON：`OPENAI/Codex_Desktop/*_Tools.json`、`ZAI/ZCode/Tools.json`、`WINDSURF/Windsurf_Tools.md`、`CURSOR/Cursor_Tools.md`。
+
+**phistory.cc**（`.../phistory/`）：
+- `manifest.json`（4.2MB）：15 agent × 24 variant，逐版本序列 + prompt/trace fingerprint + 逐版 diff 行数 + change level + zh-CN 翻译索引
+- `phistory-index.json`（912KB）：全部 **1985 个版本快照**的 agent/version/variant/model/发布时间/捕获时间/全文 URL 派生索引
+- `latest-fulltext/`（24 文件 1.5MB）：15 个 agent 各 variant **最新版**提示词全文
+- 覆盖 agent：claude-code、codex、dsh、antigravity、claude-tag、grokbot、grok、kimi-code、mimo、openclaw、hermes、kimi、opencode、pi、omp
+
+## 现实约束
+
+- **活档案不追更**：快照是 2026-12-01 横截面；两源持续更新，本次引用须带时间戳，跨日后结论可能失效（不删除、不写死）。
+- **抓取坑**：phistory 全文须带浏览器 UA / 用 curl（Python urllib 默认 UA → 403）；manifest 嵌在首页 HTML `<script id="manifest">` 内，无独立 manifest.json（站点 404）。详见 [[LLM系统设计外部参照系]] 的抓取方法段。
+
+## 状态与下一步
+
+探索期。待用户驱动：① 本地项目需要对照某家 Agent 提示词时，按 03 层方法定向调取（不全量加载）；② 发现可迁移的设计模式/控制结构 → 抽 02/03，本档案只留证据。
+
+## 相关案例/规则
+
+- 使用方法（领域增量）：[[LLM系统设计外部参照系]]（03 层）
+- 使用纪律（通用回血）：[[外部参照系引用纪律]]（02 层）
+- 架构对照：[[LLM系统架构模式选型]]（02 层，外部 Agent 编排模式的实例库）
+- 来源/合规标注：[[信息源分级与核验]]、[[可信度分层]]
+- 快照结构：`99-附件/源材料快照-2026-12-01/`（含 README + 全量清单 `_清单.txt`）
