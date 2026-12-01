@@ -23,7 +23,7 @@
 ## 同步链路
 
 ```
-GitHub (私有)  ←push→  沙箱 git 仓库（.git）  ←挂载读写→  Obsidian vault
+GitHub Repository (公开)  ←push→  沙箱 git 仓库（.git）  ←挂载读写→  Obsidian vault
         ↑                                                    ↑
         └──────── Obsidian Git 插件（手机端）pull/push ──────┘
 ```
@@ -54,5 +54,5 @@ GitHub (私有)  ←push→  沙箱 git 仓库（.git）  ←挂载读写→  Ob
 
 ## 维护记录
 
-- 2026-11-27：仓库初始化（私有），基线 commit `28e2383`（54 文件快照）。
-- token `obsidian-agent-pool-phone`：有效期至 2027-11-26，到期前需重新生成。
+- 2026-11-27：仓库初始化（私有），基线 commit `28e2383`（54 文件快照）；2026-11-29 公开化（三重反爬协议见上节）。
+- 同步凭据：使用 fine-grained token（仅授权本仓库 Contents 读写），经一次性 URL 使用、不落 `.git/config`。具体 token 名称与有效期见 `05-项目档案/AI经验沉淀库备份与同步.md`，此处不写死；到期需重新生成。
