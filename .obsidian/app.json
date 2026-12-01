@@ -8,22 +8,7 @@
     "downscalePercent": 100
   },
   "alwaysUpdateLinks": true,
-  "excludedFiles": [
-    "99-附件/源材料快照-2026-12-01/CL4R1T4S/**",
-    "99-附件/源材料快照-2026-12-01/phistory/**",
-    "99-附件/tools/**",
-    ".99-附件/**",
-    "absolute/**",
-    "sandbox/**",
-    "reference/**"
-  ],
   "userIgnoreFilters": [
-    "99-附件/源材料快照-2026-12-01/CL4R1T4S/**",
-    "99-附件/源材料快照-2026-12-01/phistory/**",
-    "99-附件/tools/**",
-    ".99-附件/**",
-    "absolute/**",
-    "sandbox/**",
-    "reference/**"
+    "99-附件/**"
   ]
 }

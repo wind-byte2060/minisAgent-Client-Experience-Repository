@@ -1,104 +1,70 @@
 #!/usr/bin/env python3
-"""ghost_shell_sweep.py — 双仓通用：穷尽扫描并清理 Obsidian 图谱幽灵 0 字节壳。
+"""ghost_shell_sweep.py v2 — 双仓共享：顶层白名单泛化幽灵壳清扫（不再追壳名）。
+
+核心判定（泛化，不维护黑名单）:
+  vault 顶层条目:
+    - .git / .trash  -> 永不处理（git 目录 + Minis 本地回收站）
+    - 顶层被 git 跟踪 -> 库结构（白名单，库纪律"改即 commit"保证一等公民全被跟踪）
+    - 顶层未被 git 跟踪 -> 幽灵（手机图谱点未解析节点自动生成），清掉
+  为什么成立：幽灵壳 100% 未跟踪（git 不收生成物），库一等公民 100% 已跟踪。
+  "顶层未跟踪 = 幽灵" 是结构性判定，任何新壳（gateway/home/绝对路径/任意扩展名）自动被抓。
 
 用法:
-  python3 ghost_shell_sweep.py <vault根> [--clean] [--git-status]
+  python3 ghost_shell_sweep.py <vault根>           # dry-run 只列出
+  python3 ghost_shell_sweep.py <vault根> --clean   # 把幽灵移入 .trash/（可恢复）
 
-机制（泛化，不靠手工逐个找）:
-  1. 全库递归扫 0 字节文件（排除 .git/.trash/.obsidian）
-  2. 自动读 .obsidian/app.json 的 excludedFiles / userIgnoreFilters 两个模式列表
-     （通配符 → glob），凡未跟踪且命中模式的 0 字节文件/空目录 = 幽灵壳
-  3. --clean: 把壳移入 .trash/（git 已忽略，可恢复），并删除因此变空的父目录
-  4. 模式未覆盖的 0 字节文件会单独列出「人工审查」区 —— 绝不静默删非模式命中项
-
-新增第三方快照时：把其含 [[ ]] 示例的坏子目录加进 app.json 的
-excludedFiles + userIgnoreFilters（双字段同步，保持同一组模式），本脚本自动跟随。
+注意：本脚本只清【本地】未跟踪壳。手机侧的壳是另一份本地文件，git pull 不会删它们，
+  需手机手动删 + pull 本仓的 app.json（userIgnoreFilters 源头排除）+ 刷新图谱。
 """
-import glob, json, os, re, shutil, sys
+import os, subprocess, shutil, sys
 
-SKIP_DIRS = {'.git', '.trash', '.obsidian'}
+SKIP_TOP = {'.git', '.trash'}
 
-def load_patterns(app_json):
-    pats = []
-    if os.path.exists(app_json):
-        d = json.load(open(app_json))
-        for k in ('excludedFiles', 'userIgnoreFilters'):
-            for p in d.get(k, []):
-                pats.append(p)
-    return pats
-
-def is_pattern_hit(rel, pats):
-    """Obsidian glob（** 跨目录、* 不跨目录）→ 相对库根路径正则匹配。"""
-    for p in pats:
-        rx = '^' + re.escape(p).replace(r'\*\*', r'.*').replace(r'\*', r'[^/]*').replace(r'\?', '.') + '$'
-        if re.match(rx, rel):
-            return True
-    return False
+def tracked_tops(root):
+    # -z: NUL 分隔，免 core.quotepath 八进制转义；CJK 目录名才可靠
+    out = subprocess.run(
+        ['git', '-c', 'core.quotepath=off', '-C', root, 'ls-files', '-z'],
+        capture_output=True, text=False).stdout
+    tops = set()
+    for line in out.split(b'\0'):
+        if line:
+            tops.add(line.decode('utf-8', 'surrogateescape').split('/')[0])
+    return tops
 
 def main():
     if len(sys.argv) < 2:
         print(__doc__); sys.exit(2)
     root = os.path.abspath(sys.argv[1])
     clean = '--clean' in sys.argv
-    pats = load_patterns(os.path.join(root, '.obsidian', 'app.json'))
+    tracked = tracked_tops(root)
+    ghosts = [i for i in sorted(os.listdir(root))
+              if i not in SKIP_TOP and i not in tracked]
     print(f'[sweep] vault={root}')
-    print(f'[sweep] 过滤模式 {len(pats)} 条: {pats}')
-
-    zero, empty_dirs = [], []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-        for f in filenames:
-            fp = os.path.join(dirpath, f)
-            rel = os.path.relpath(fp, root)
+    print(f'[sweep] git跟踪的顶层 {len(tracked)} 个 = 白名单')
+    print(f'[sweep] 顶层未跟踪(幽灵) {len(ghosts)} 个:')
+    for g in ghosts:
+        kind = 'dir' if os.path.isdir(os.path.join(root, g)) else 'file'
+        print(f'   GHOST[{kind}] {g}')
+    if clean and ghosts:
+        trash = os.path.join(root, '.trash'); os.makedirs(trash, exist_ok=True)
+        for g in ghosts:
+            src = os.path.join(root, g)
+            dst = os.path.join(trash, g + ('.dir' if os.path.isdir(src) else ''))
+            while os.path.exists(dst): dst += '-dup'
+            shutil.move(src, dst)
+            print(f'   moved {g} -> .trash/{os.path.basename(dst)}')
+    if not ghosts:
+        print('[sweep] ✓ 顶层无未跟踪幽灵')
+    # 0 字节辅助普查（只列出不自动删，防误伤合法空文件）
+    zc = []
+    for dp, dn, fn in os.walk(root):
+        if any(s in dp for s in ('/.git/', '/.trash/')): continue
+        for f in fn:
+            fp = os.path.join(dp, f)
             if os.path.getsize(fp) == 0:
-                zero.append(rel)
-        if not filenames and not [d for d in dirnames if d not in SKIP_DIRS] and dirpath != root:
-            empty_dirs.append(os.path.relpath(dirpath, root))
-
-    untracked = set()
-    import subprocess
-    out = subprocess.run(['git', '-C', root, 'status', '--porcelain'],
-                         capture_output=True, text=True).stdout
-    for line in out.splitlines():
-        if line.startswith('??'):
-            untracked.add(line[3:].strip().strip('"'))
-
-    auto, review = [], []
-    for rel in zero + empty_dirs:
-        (auto if is_pattern_hit(rel, pats) else review).append(rel)
-
-    print(f'[sweep] 0字节文件 {len(zero)} 个, 空目录 {len(empty_dirs)} 个')
-    if auto:
-        print(f'[sweep] 命中过滤模式的幽灵壳 {len(auto)} 项:')
-        for r in auto:
-            print('   ', r)
-        if clean:
-            for r in auto:
-                fp = os.path.join(root, r)
-                if os.path.isdir(fp):
-                    # 空目录直接删（无内容可丢）
-                    os.rmdir(fp)
-                    print(f'   rm -d {r}')
-                else:
-                    trash = os.path.join(root, '.trash')
-                    os.makedirs(trash, exist_ok=True)
-                    dst = os.path.join(trash, os.path.basename(r) + '.ghost')
-                    shutil.move(fp, dst)
-                    print(f'   moved {r} -> .trash/{os.path.basename(dst)}')
-            # 清理变空的父目录（自底向上）
-            for dirpath, dirnames, filenames in os.walk(root, topdown=False):
-                dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-                if not filenames and not dirnames and os.path.relpath(dirpath, root) != '.':
-                    relp = os.path.relpath(dirpath, root)
-                    if is_pattern_hit(relp, pats):
-                        os.rmdir(dirpath)
-                        print(f'   rm -d (now empty) {relp}')
-    if review:
-        print(f'[sweep] ⚠ 未命中过滤模式、需人工审查 {len(review)} 项（不自动删）:')
-        for r in review:
-            print('   ', r)
-    if not auto and not review:
-        print('[sweep] ✓ 库内无 0 字节壳、无幽灵目录')
+                zc.append(os.path.relpath(fp, root))
+    if zc:
+        print(f'[sweep] 0字节文件 {len(zc)} 个(仅列出): {zc}')
 
 if __name__ == '__main__':
     main()
