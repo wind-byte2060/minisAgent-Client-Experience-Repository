@@ -1,8 +1,8 @@
 ---
 type: methodology
 domain: 领域无关（Agent 技能/能力资产工程；对象可替换为 prompt、工具封装、SOP、skill 包等）
-sources: ChatGPT 12-Fragment 基线 Fragment 01（AGENT-SKILLS，泛化）；跨外部回血：Anthropic multi-agent 文 + OpenAI evals 官方（LLM-as-judge 段，2026-11-30）
-updated: 2026-11-30
+sources: ChatGPT 12-Fragment 基线 Fragment 01（AGENT-SKILLS，泛化）；跨外部回血：Anthropic multi-agent 文 + OpenAI evals 官方（LLM-as-judge 段，2026-11-30）；规则 10 回血：agently-mail 安装事件（2026-12-02）
+updated: 2026-12-02
 status: active
 tags: [methodology, agent, capability, skill, engineering]
 ---
@@ -28,6 +28,7 @@ tags: [methodology, agent, capability, skill, engineering]
 7. **渐进披露**：入口文件只放高频内容，细节放引用文件按需加载；引用相对路径、一层深度（→ 本库 99-附件「生成物只由源生成」同理：入口不存事实，存指针）。
 8. **逆向/移植能力资产时重建完整契约**：声明的契约、内嵌指令、资源图、触发逻辑、运行时假设、工具与依赖、权限、失败路径、验收钩子、打包约束、可观察行为——逐项重建，缺项标注未知。
 9. **操作链（速查）**：能力定义 → 意图/触发 → 输入 → 前置 → 执行 → 约束 → 失败 → 验证 → 评估 → 治理 → 生命周期。
+10. **安装即消费端核验（skill/插件交付纪律，2026-12-02 自 [[06-案例沉淀/Agent教训/Skill安装未落客户端技能列表|Skill安装未落客户端技能列表]] 回血）**：任何「安装/接入 skill、插件、工具」任务，安装命令成功（exit 0 + 文件落盘）只是动作层完成，不是效果达成——**消费端加载目录逐平台不同**（通用约定目录 `~/.agents/skills/` 等 ≠ 自管目录客户端如 `/var/minis/skills/`）。操作：装前探测消费端实际读取目录（文档/运行时声明，一查即知）；装后立即回读该目录确认可见；交付措辞写「已核验消费端可见」或「未核验，待刷新确认」，不得以安装器自报成功替代消费端可见性证据（→ [[动作-效果分离与验证纪律]] 规则 1/2 在 skill 安装域的实例化）。
 
 ## LLM-as-judge 评估技法（规则 5 的评估端展开；2026-11-30 外部回血：Anthropic multi-agent 文 + OpenAI evals/graders 官方文档，均抓取核验）
 - **judge rubric 五维**：事实准确性 / 引用准确性 / 完整性 / 来源质量 / 工具效率——逐维给 0.0–1.0 分 + pass/fail。
