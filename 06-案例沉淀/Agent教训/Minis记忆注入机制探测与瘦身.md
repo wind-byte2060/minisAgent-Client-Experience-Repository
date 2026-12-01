@@ -1,5 +1,6 @@
 ---
 type: case
+kind: lesson
 domain: Agent 客户端 / 记忆系统治理
 date: 2026-11-30
 updated: 2026-11-30

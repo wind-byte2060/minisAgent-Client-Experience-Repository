@@ -2,7 +2,7 @@
 type: workflow
 domain: Android 移动端 / 文件系统
 updated: 2026-11-29
-sources: 抽象自 06 案例 [[06-案例沉淀/QQ毒文件事件|QQ毒文件事件]]（REV3，11-16 复验）；回血 02 层 [[存量增量分离与残留数据审计纪律]]
+sources: 抽象自 06 案例 [[06-案例沉淀/用户事件/QQ毒文件事件|QQ毒文件事件]]（REV3，11-16 复验）；回血 02 层 [[存量增量分离与残留数据审计纪律]]
 status: active
 tags: [workflow, android, filesystem, orphaned-data, sop]
 ---
@@ -57,5 +57,5 @@ tags: [workflow, android, filesystem, orphaned-data, sop]
 - 处置动作效果独立回查 → [[动作-效果分离与验证纪律]]
 
 ## 证据与实例
-- 完整实证：[[06-案例沉淀/QQ毒文件事件]]（uid 迁移时间线、SELinux ctx 实测、5 轮毒目录行为、REV3 三层根因）
+- 完整实证：[[06-案例沉淀/用户事件/QQ毒文件事件]]（uid 迁移时间线、SELinux ctx 实测、5 轮毒目录行为、REV3 三层根因）
 - 报告全文：`99-附件/HONOR毒文件报告REV3-20261116.txt`

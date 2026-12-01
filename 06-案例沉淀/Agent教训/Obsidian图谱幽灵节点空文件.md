@@ -1,5 +1,6 @@
 ---
 type: case
+kind: lesson
 date: 2026-12-01
 tags: [case, obsidian, ghost-node, 99-附件]
 related: "[[维护纪律]] §5 幽灵空文件判例、[[LLM系统提示词外部档案]]"

@@ -2,7 +2,7 @@
 type: workflow
 domain: LLM 客户端 / 协议转换层
 updated: 2026-11-29
-sources: 抽象自 06 案例 [[06-案例沉淀/Agnes3.0图片块序列化400]]
+sources: 抽象自 06 案例 [[06-案例沉淀/用户事件/Agnes3.0图片块序列化400]]
 status: active
 tags: [workflow, llm-client, protocol, serialization, controlled-experiment, sop]
 ---
@@ -57,5 +57,5 @@ tags: [workflow, llm-client, protocol, serialization, controlled-experiment, sop
 - 拿不到就明说 → [[假设显式化]]
 
 ## 证据与实例
-- 完整实证：[[06-案例沉淀/Agnes3.0图片块序列化400]]（5 轮受控实验、模态位旁证、保留意见）
+- 完整实证：[[06-案例沉淀/用户事件/Agnes3.0图片块序列化400]]（5 轮受控实验、模态位旁证、保留意见）
 - 上游报告：OpenMinis issue #622（已提交，state=open，待维护者 fix 后回补案例 D 项）

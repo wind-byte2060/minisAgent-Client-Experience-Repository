@@ -1,5 +1,6 @@
 ---
 type: case
+kind: lesson
 domain: 运维
 date: 2026-11-29
 updated: 2026-11-29

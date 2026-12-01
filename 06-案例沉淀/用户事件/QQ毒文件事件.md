@@ -1,11 +1,13 @@
 ---
 type: case
+kind: incident
 domain: 移动端安全 / 文件系统
 date: 2026-11-12
-updated: 2026-11-29
+updated: 2026-12-01
 status: active
 sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）
 tags: [case, mobile-security, filesystem]
+---
 ---
 
 # QQ 毒文件事件（Android 外部私有存储孤儿数据树）
@@ -73,6 +75,10 @@ W/System.err: java.lang.IllegalStateException: cache is closed   # DiskLruCache 
 7. **存量与增量修复分离（新增）**：机制类修复（系统更新/策略变更）只防增量，存量残留需要独立的一次性处置路径且常需更高权限（root/重置）；声明「已修复」必须指明覆盖的是存量、增量还是两者。
 
 > 上送关系：①②④⑥ → [[证据控制链]]（事实分级、负向对照）；③ → [[假设显式化]]；⑦（含⑥的处置面）→ [[存量增量分离与残留数据审计纪律]]（02 层，2026-11-29 新建）。
+
+## 领域规则关联（kind: incident，2026-12-01 起必填）
+- 04 层 SOP：[[Android存储孤儿数据故障SOP]]（本案例抽象而来的操作化流程）
+- 03 层：本案例实证支撑移动端存储取证证据链，域规则实例保留在 [[Cybersecurity_Research_Framework]] 取证部分（若 03 无对应章节则本案例本体即证据档案，02 层承接可迁移规则）
 
 ## 修复/处置
 - **A 用户侧（确定性，清数据）**：恢复出厂设置（先 HONOR 云备份 + 微信 PC 迁移），userdata 格式化 + FBE 重建。

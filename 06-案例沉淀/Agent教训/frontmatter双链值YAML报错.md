@@ -1,5 +1,6 @@
 ---
 type: case
+kind: lesson
 domain: 技术
 date: 2026-12-01
 status: active
@@ -12,7 +13,7 @@ tags: [case, yaml, frontmatter, github, obsidian]
 某 06 案例文件 frontmatter 的 `related` 值写成「双链引用 + 自由文本」——值开头的双括号被 YAML 当 flow sequence 解析，后接散文直接报错，GitHub 文件预览弹 `Error in user YAML: did not find expected key`。根因 = frontmatter 有**双重读者**（Obsidian 属性视图按双链解析 + GitHub 预览按 YAML 解析），给值整串加引号即可两边兼得。已修并全库复验。
 
 ## 事实与证据
-- 报错源（2026-12-01 17:41 用户截图）：`06-案例沉淀/Obsidian图谱幽灵节点空文件.md` 第 5 行，`related` 值形如：
+- 报错源（2026-12-01 17:41 用户截图）：`06-案例沉淀/Agent教训/Obsidian图谱幽灵节点空文件.md` 第 5 行，`related` 值形如：
 
   ```yaml
   related: [[维护纪律]] §5 幽灵空文件判例、[[LLM系统提示词外部档案]]
@@ -40,5 +41,5 @@ tags: [case, yaml, frontmatter, github, obsidian]
 - 防复发：[[维护纪律]] §5 检查清单新增「frontmatter YAML 验证」项（可选项，失败即止）。
 
 ## 证据文件
-- `06-案例沉淀/Obsidian图谱幽灵节点空文件.md`（报错文件，修后状态）
+- `06-案例沉淀/Agent教训/Obsidian图谱幽灵节点空文件.md`（报错文件，修后状态）
 - 远端 commit `80f1a49`（含修复与全库复验）

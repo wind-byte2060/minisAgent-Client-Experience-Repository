@@ -1,8 +1,9 @@
 ---
 type: case
+kind: incident
 domain: LLM 客户端协议 / 中间层转换
 date: 2026-11-27
-updated: 2026-11-27
+updated: 2026-12-01
 status: active
 sources: 旧会话导出 bc60b406（messages.json 77 条，已转存 /var/minis/shared/agnes-400-case/）
 tags: [case, llm-client, openai-responses, serialization, controlled-experiment]
@@ -51,6 +52,10 @@ Agnes 允许的 content part type 白名单：`text / thinking / image_url / vid
 5. **看不到就明说**：用户明令不假装能查请求体；推测项标"未拿到请求体"，不升格为已证实。
 
 > 教训留存：①②④⑤ 本案例内留存（用户选择不回血 02 层，仅作本地教训）；③ 呼应[[证据控制链]]（证据归约 / 最小致命错）；"配置≠证据"亦呼应[[可信度分层]]。
+
+## 领域规则关联（kind: incident，2026-12-01 起必填）
+- 04 层 SOP：[[LLM协议序列化层故障定位SOP]]（04 层自本案例抽象，含 5 轮受控实验法）
+- 03 层：[[LLM系统设计外部借鉴源]]（协议转换层缺陷定位的对照参考）
 
 ## 修复/处置
 - **A 立即可用（本案例）**：图片/a11y 截图类工作走 Agnes 2.5 Flash；3.0 会话禁带真实图片块（`read_image`、截图工具结果入历史即污染）。旧会话 3.0 下弃用或切 2.5。

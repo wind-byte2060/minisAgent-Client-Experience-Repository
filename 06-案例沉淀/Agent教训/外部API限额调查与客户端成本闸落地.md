@@ -1,5 +1,6 @@
 ---
 type: case
+kind: lesson
 domain: 技术（LLM API 客户端配置）
 date: 2026-11-30
 status: active
