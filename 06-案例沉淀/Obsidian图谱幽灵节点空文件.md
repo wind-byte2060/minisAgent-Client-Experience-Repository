@@ -44,6 +44,7 @@ status: active
 3. 测试矩阵全过：非 git 目录 F1 拒、传子目录 F2 拒、空仓 F4 拒、嵌套 0 字节只报告、REVIEW 含真实内容不动、clean 只清全空壳并写恢复清单。
 4. 审计的缺口补判：`path:` 过滤只挡**有实体文件**的节点，挡不住未解析壳——所以 "Existing files only" 是主闸门，graph filter 只是图层辅助，两者缺一不可。
 5. 手机端四步标准作业（§5 判例）：手动删壳 → pull → 图谱设置手动两项 → 重开验收；git pull 不删手机已有壳。
+6. **手机侧验收闭环（同日 13:0x，用户确认，第四轮定版交付销账）**：三信号全中——① 附件节点+关系线消失（含空壳）= graph filter `path:-"99-附件"` + "Existing files only" 生效；② **全文搜索仍在**（99-附件可搜）= 撤 userIgnoreFilters 达成搜索层证据保全；③ **00–06 策展节点仍在** = 图谱主结构零误伤。三者对照边界判定：消失的都在"图谱显示层"（设计目标），数据层（文件/搜索/正文双链）完好——证实未误触发 Excluded files。第四轮在手机上实测闭环。
 
 ## 边界与局限
 - `graph.json` 被 .gitignore **有意**排除（设备个性化，防多设备互覆盖）→「隐藏未解析链接」开关**传不到手机**，手机需手动开一次（图谱设置 → 只存在文件 / Existing files only）；**app.json 配置层已被第四轮撤净**（userIgnoreFilters 判废弃，官方确认其=Excluded files、联动搜索层，且 `**` 语义无官方文档化）——第三轮"根治走 app.json 双过滤字段"判 superseded，根治改走官方文档化旋钮（图谱 existing-files-only + graph filter `path:-"99-附件"`，手机手动设置）。
