@@ -77,15 +77,24 @@ def main():
         p = os.path.join(root, i)
         has_content = False
         if os.path.isdir(p):
+            has_git_meta = False
             for dp, dn, fn in os.walk(p):
-                if any(c in dn + fn for c in ('.git',)):  # 壳内不会有，保险
-                    continue
+                # 剪枝 .git 目录内部（不遍历），但仍处理同层其他条目
+                dn[:] = [d for d in dn if d != '.git']
+                # .git 文件（worktree/gitdir 指针）= 嵌套仓库元数据 => fail-closed
+                if '.git' in fn:
+                    has_git_meta = True
                 for f in fn:
+                    if f == '.git':
+                        continue  # .git 文件本身不算普通内容
                     if os.path.getsize(os.path.join(dp, f)) > 0:
                         has_content = True
                         break
-                if has_content:
+                if has_content or has_git_meta:
                     break
+            # fail-closed：含 .git 元数据 => 视为有内容 => REVIEW（绝不自动清理）
+            if has_git_meta:
+                has_content = True
         else:
             has_content = os.path.getsize(p) > 0
         (review_list if has_content else clean_list).append(i)
