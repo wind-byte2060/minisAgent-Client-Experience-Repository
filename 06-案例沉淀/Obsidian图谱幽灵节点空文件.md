@@ -38,6 +38,13 @@ status: active
 3. 定版三层方案（判例见 [[维护纪律]] §5）：① 源头层 app.json `userIgnoreFilters=["99-附件/**"]` 单条整树排除（撤掉 7 条子目录黑名单与 `excludedFiles`——后者连全文搜索一起排掉，伤证据层）；② 设备态层 graph.json `hideUnresolved=true` 幂等；③ 清扫层 `ghost_shell_sweep.py` v2 重写为**顶层白名单制**（库纪律"改即 commit"⇒ 顶层凡 git 未跟踪 = 幽灵，9 个顶层幽灵一次清光，无黑名单可维护）。
 4. 脚本 bug 判例：v2 初版 `git ls-files` 输出解析对 CJK 目录名（core.quotepath 八进制转义）错判 00–06 为未跟踪——`--clean` 若被触发会误删全库；改 `ls-files -z` + NUL 分隔后修正，dry-run 先行是这类判定型脚本的保命线。
 
+## 第四轮：审计判第三轮双错，定版官方文档化机制（同日 11:45）
+1. 全面审计（外部）取证官方 `Settings.md` 原文：**Excluded files 同时隐藏 Search / Graph View / Unlinked Mentions**，而 `userIgnoreFilters` 即该功能存储字段——第三轮"撤 excludedFiles 保搜索"是概念错误（同字段两种写法）；且 `99-附件/**` 的 glob 语义在 obsidian-help 官方仓无文档化，未验证语义不能作为修复依据。
+2. 第四轮定版全走**官方文档化旋钮**：壳源主闸门 = 图谱 "Existing files only"（hideUnresolved，未解析节点=壳出生点，直接掐死）；图谱层 = Search files 填 `path:-"99-附件"`（官方 Changelog 同型示例）撤出第三方节点但搜索层 100% 保留；**app.json 撤除 userIgnoreFilters**；`sweep.py` 升级 **v3 fail-closed**（五道熔断 F1-F5 + CLEAN/REVIEW/NESTED 三级分类，含内容的未跟踪文件只报告不自动移动，--clean 必须显式 --yes）。
+3. 测试矩阵全过：非 git 目录 F1 拒、传子目录 F2 拒、空仓 F4 拒、嵌套 0 字节只报告、REVIEW 含真实内容不动、clean 只清全空壳并写恢复清单。
+4. 审计的缺口补判：`path:` 过滤只挡**有实体文件**的节点，挡不住未解析壳——所以 "Existing files only" 是主闸门，graph filter 只是图层辅助，两者缺一不可。
+5. 手机端四步标准作业（§5 判例）：手动删壳 → pull → 图谱设置手动两项 → 重开验收；git pull 不删手机已有壳。
+
 ## 边界与局限
 - `graph.json` 被 .gitignore **有意**排除（设备个性化，防多设备互覆盖）→「隐藏未解析链接」开关**传不到手机**，手机需手动关一次（图谱设置 → 显示未解析链接 关）；根治走 app.json 双过滤字段（git 跟踪，push 即达手机）。
 - 第三方 `[[ ]]` 原文**不脱改**：改 = 内化第三方素材（违反维护纪律 §1 红线 6 + 快照失真），只在图谱层过滤。
