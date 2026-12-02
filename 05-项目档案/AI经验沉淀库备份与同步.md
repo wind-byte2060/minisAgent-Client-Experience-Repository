@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 执行
-updated: 2026-12-01
+updated: 2026-12-02
 tags: [project, memory-engineering, backup]
 ---
 
@@ -12,9 +12,9 @@ tags: [project, memory-engineering, backup]
 经验沉淀库（本 Obsidian vault）异地留存可回滚。验收：
 
 - [x] 库内存在可回滚版本历史（本地 git 仓库 + 基线 commit）
-- [x] 远程私有仓库已接收基线与后续维护 commit
+- [x] 远程仓库已接收基线与后续维护 commit（双仓 12-02 API 核验一致）
 - [x] 打包快照可作为不依赖 git 的兜底副本
-- [ ] Obsidian 手机端具备独立自动提交能力（插件未装，见状态与下一步）
+- [x] Obsidian 手机端具备独立自动提交能力（minis vault 插件 11-27 已装；todayAgent vault 未装，12-02 核查，其同步暂以沙箱侧为主）
 
 ## 关键事实（证据，非规则）
 
@@ -26,11 +26,13 @@ tags: [project, memory-engineering, backup]
 - 沙箱 uid 与 vault uid 不一致，已 `git config --global --add safe.directory` 加白名单；
 - tarball 兜底：`shared/ai-memory-backup/AI经验沉淀-snapshot-20261127.tar.gz`（校验可解开）。
 
-**远程仓库**
+**远程仓库（2026-12-02 双仓格局）**
 
-- `github.com/wind-byte2060/obsidian-agent-pool`，**私有**，`main` 分支；
-- 推送惯例（**自动推送，用户定 11-27**）：库内容一有变动，沙箱立即 commit 并 push 到远程；token 走一次性 URL（`https://x-access-token:…@github.com/…`），**不写入 `.git/config`**；推后用 GitHub API 核对 hash（`git ls-remote` 曾误报 401，弃用）。
-- fine-grained token `obsidian-agent-pool-phone`：仅授权本仓库 + Contents Read&write，有效期至 2027-11-26；token 值存于应用环境变量 `GITHUB_TOKEN`（库内不落痕）；
+- 本仓（minis vault）：`github.com/wind-byte2060/minisAgent-Client-Experience-Repository`，`main` 分支；由旧仓 `obsidian-agent-pool` 改名而来（旧仓 id `1473987612`，GitHub 旧名 301 重定向到现名，手机 Obsidian Git 的 `origin` 无需改动）；
+- **渠道定位（用户 11-29/11-30 定版）：备份而非分发**——公开可访问 ≠ 主动再分发；本仓现公开（2026-12-02 API 核验 `private: False`，11-29 三重协议落仓后即公开），合规边界见 [[02-通用方法论/多源许可合规纪律|多源许可合规纪律]] 与仓根 LICENSE 例外 2；
+- 姊妹仓（todayAgent vault）：`github.com/wind-byte2060/todayAgent-Client-Experience-Repository`，**私有**，11-29 建立，同步链路独立（维护纪律 §9）；12-02 API 核验 head `ad61c0e` 与本地一致；
+- 双仓推送惯例（**自动推送，用户定 11-27**）：库内容一有变动，沙箱立即 commit 并 push 到对应远程；token 走一次性 URL（`https://x-access-token:…@github.com/…`），**不写入 `.git/config`**；推后用 GitHub API 核对 hash（`git ls-remote` 曾误报 401，弃用）。
+- fine-grained token `obsidian-agent-pool-phone`：有效期至 2027-11-26；token 值存于应用环境变量 `GITHUB_TOKEN`（库内不落痕）。12-02 核查：同一 token 对双仓 API 均可用（minis 仓 200 / todayAgent 仓 200）；token 页 Repository access 如需追加新仓仍按踩坑记录补勾（改授权不改 token 值）。
 - 踩坑记录：建 token 时 Repository access 与 Permissions 均漏勾（"does not have access to any repositories" / 0 permissions），后经 token 页两次 Edit 补全——fine-grained token 改授权**不改变 token 值**，应用侧无需更新。
 
 **OBSIDIAN_GIT 配置检查（2026-11-27，现状）**
@@ -47,8 +49,9 @@ tags: [project, memory-engineering, backup]
 
 ## 状态与下一步
 
-- 状态：本地 git + 远程私有仓库 + tarball 三层备份已生效。**自动推送惯例**：库内容一有变动，沙箱立即 commit + push（不保留未推送 commit），推后 API 核 hash；维护健康检查不再需要"有未推送 commit 则顺手 push"的兜底条款。
-- 下一步（待用户操作）：手机端 Obsidian 安装 **Obsidian Git** 插件，配置步骤见下方清单；启用顺序为「先 pull 再 commit/push」，与沙箱侧共用同一 `.git` 历史。插件安装前 vault 侧的 git 历史由沙箱侧独占维护。
+- 状态（2026-12-02 刷新）：双仓「本地 git + 远程仓库 + tarball」三层备份均已生效；**自动推送惯例**：库内容一有变动，沙箱立即 commit + push（不保留未推送 commit），推后 API 核 hash。12-02 API 核验：本仓 head `45b80b3`、todayAgent 仓 head `ad61c0e`，均与本地 main 一致，无积压未推 commit。
+- 手机端 **Obsidian Git** 插件：本 vault 11-27 已装并跑通（下方「插件配置」段为准，配置清单保留给后续重装/换机照做）；**todayAgent vault 至今未装插件（12-02 核查，其 `.obsidian/` 无 `plugins/`）**——该仓当前同步以沙箱侧 commit+push 为主，手机侧只读 pull 不可用；待用户装插件后按同一清单配置。
+- 本地 `refs/original/main`（11-27 改写残留）12-02 核查已不在（`git for-each-ref refs/original` 为空）；旧线历史备份现为 tarball 兜底 + git 历史。
 
 ## 手机端 Obsidian Git 配置清单（照做版，2026-11-27 写入）
 
@@ -124,6 +127,18 @@ tags: [project, memory-engineering, backup]
 **双 Agent 库维护规则入册（同日）**：[[维护纪律]] 新增 §9「双 Agent 库维护纪律」7 条（单仓单 git / 写隔离 / 跨目录双链 / 每目录独立索引 / 工具作用域 / 推送纪律不变 / 插件 vault 级），原「一句话总纲」顺延为 §10。要点：agent 目录是内容目录不是独立 vault，强推/fetch 纪律按单仓执行；跨目录双链直接写文件名（全库唯一）；todayAgent 落料时先建同构结构，索引不跨目录混排；Obsidian Git 插件只装 vault 根一份，agent 子目录不装。
 
 **架构变更：单仓双目录 → 每 agent 独立仓（同日 16:00 起，推翻 13:30 的双 agent 目录方案）**：用户明确要求 todayAgent 独立同步、不与 minis 混仓，且将来可能接入第三个 agent。处置：本仓 `git rm todayAgent客户端经验沉淀/`（当时目录内仅占位 README，已被前置步骤删除；commit `1a22b54`，远端已核对）；[[维护纪律]] §9 整段重写为「多 Agent 独立仓纪律」（6 条：一 agent 一仓一挂载 / 仓间零双链 / 仓内纪律不变 / 同步链路各自独立 / 新 agent 接入模板 / 命名与噪音）；`generate_graph.py` 白名单收窄为本仓 LIB_DIR（多 agent 并列假设移除）；minis 侧 README 结构段同步。todayAgent 侧独立仓（GitHub 名 `todayAgent客户端经验沉淀`，私有）待 GitHub 侧建仓后按 §9 第 5 条模板初始化；手机 todayAgent vault 由独立挂载（现 `/var/minis/mounts/todayAgent客户端经验沉淀/`，无 .git）转接该仓。旧双目录结构仍存于 git 历史（`1a22b54` 前），可回退。
+
+## 维护记录（2026-12-02，双仓体检 + 档案刷新）
+
+触发：用户问「备份与同步是否需完善」。体检发现档案正文停在 11-29 架构变更，渠道侧此后事实已漂移。核实与修正（全部 12-02 API/git 实测）：
+
+1. **旧仓改名与渠道定性（档案未记录）**：`obsidian-agent-pool` 已改名为 `minisAgent-Client-Experience-Repository`（旧仓 id `1473987612` 现 301 重定向；手机 Obsidian Git 的 `origin` 旧 URL 不受影响）；API 核 `private: False`——备份而非分发的渠道定位（用户 11-29/11-30 定版）落地为公开仓。档案「远程仓库」段重写为双仓格局。
+2. **todayAgent 仓早已建成**：`todayAgent-Client-Experience-Repository`（私有）11-29 已存在，§9 第 5 条模板的「待建仓」前提已兑现；档案补姊妹仓行。
+3. **插件状态分化**：minis vault 插件 11-27 已装；**todayAgent vault 至今未装**（`.obsidian/` 无 `plugins/`），该仓当前同步以沙箱侧为主，手机侧 pull 不可用——下一步项重写。
+4. **`refs/original/main` 残留已不在**（11-27/11-29 改写遗留，12-02 `git for-each-ref refs/original` 为空）；旧线备份现为 tarball + git 历史。
+5. **验收勾选框错乱**：工作区未提交 diff 里前 3 项被反勾成未勾、第 4 项（插件未装）却勾了——修回真实状态。
+6. **垃圾文件清理**：仓根 `err.log` / `push.log` 两个 0 字节未跟踪文件（12-02 08:15 推送操作遗留），信息量为零，已删除（同 11-27 `Git 链路测试.md` 判据）。
+7. **双仓 head 核验**：本仓 `45b80b3`、todayAgent 仓 `ad61c0e`，均与本地 main 一致，无积压未推 commit；同一 token `obsidian-agent-pool-phone` 对双仓 API 均可用。
 
 ## 相关案例/规则
 
