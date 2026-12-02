@@ -14,7 +14,7 @@ tags: [project, memory-engineering, backup]
 - [x] 库内存在可回滚版本历史（本地 git 仓库 + 基线 commit）
 - [x] 远程仓库已接收基线与后续维护 commit（双仓 12-02 API 核验一致）
 - [x] 打包快照可作为不依赖 git 的兜底副本
-- [x] Obsidian 手机端具备独立自动提交能力（minis vault 插件 11-27 已装；todayAgent vault 未装，12-02 核查，其同步暂以沙箱侧为主）
+- [x] Obsidian 手机端具备独立自动提交能力（minis vault 插件 11-27 已装；todayAgent vault 插件 12-02 已装，b8f1586 已入仓）
 
 ## 关键事实（证据，非规则）
 
@@ -50,7 +50,8 @@ tags: [project, memory-engineering, backup]
 ## 状态与下一步
 
 - 状态（2026-12-02 刷新）：双仓「本地 git + 远程仓库 + tarball」三层备份均已生效；**自动推送惯例**：库内容一有变动，沙箱立即 commit + push（不保留未推送 commit），推后 API 核 hash。12-02 API 核验：本仓 head `45b80b3`、todayAgent 仓 head `ad61c0e`，均与本地 main 一致，无积压未推 commit。
-- 手机端 **Obsidian Git** 插件：本 vault 11-27 已装并跑通（下方「插件配置」段为准，配置清单保留给后续重装/换机照做）；**todayAgent vault 至今未装插件（12-02 核查，其 `.obsidian/` 无 `plugins/`）**——该仓当前同步以沙箱侧 commit+push 为主，手机侧只读 pull 不可用；待用户装插件后按同一清单配置。
+- 手机端 **Obsidian Git** 插件：本 vault 11-27 已装并跑通（下方「插件配置」段为准，配置清单保留给后续重装/换机照做）；**todayAgent vault 12-02 已装**（Obsidian Git v2.44.0，`isDesktopOnly: false`；插件本体 + `community-plugins.json` 入仓 `b8f1586`，`data.json` 按该仓 `.gitignore` 第 9 行排除——凭据字段不入库纪律延续）。两仓插件分工就此对齐：日常流程各手机侧手动「Pull / Commit and push」，沙箱侧仍是改库即 commit+push 的主通道。
+- **todayAgent 仓 branch tracking 补丁（12-02 补）**：该仓此前沙箱侧一律显式 URL 推送、`.git/config` 无 `branch.main` tracking，手机侧 Obsidian Git 直接 push 会复现 11-27 踩坑「Aborted. No upstream+branch is set!」。已在沙箱侧 `git config branch.main.remote origin` + `branch.main.merge refs/heads/main`（本地项不入仓）；手机首次 pull 后即生效。
 - 本地 `refs/original/main`（11-27 改写残留）12-02 核查已不在（`git for-each-ref refs/original` 为空）；旧线历史备份现为 tarball 兜底 + git 历史。
 
 ## 手机端 Obsidian Git 配置清单（照做版，2026-11-27 写入）
@@ -139,6 +140,16 @@ tags: [project, memory-engineering, backup]
 5. **验收勾选框错乱**：工作区未提交 diff 里前 3 项被反勾成未勾、第 4 项（插件未装）却勾了——修回真实状态。
 6. **垃圾文件清理**：仓根 `err.log` / `push.log` 两个 0 字节未跟踪文件（12-02 08:15 推送操作遗留），信息量为零，已删除（同 11-27 `Git 链路测试.md` 判据）。
 7. **双仓 head 核验**：本仓 `45b80b3`、todayAgent 仓 `ad61c0e`，均与本地 main 一致，无积压未推 commit；同一 token `obsidian-agent-pool-phone` 对双仓 API 均可用。
+
+## 维护记录（2026-12-02，todayAgent 插件装机 + 双仓对齐）
+
+触发：用户完成 todayAgent vault 的 Obsidian Git 插件安装（上文 12-02 体检留下的待办），要求核验并回写档案。
+
+1. **装机核验通过**：`.obsidian/plugins/obsidian-git/` 落位，manifest v2.44.0（`isDesktopOnly: false`，移动端可自动提交），`community-plugins.json` 已登记插件 id；`data.json` 被该仓 `.gitignore` 第 9 行 `.obsidian/plugins/*/data.json` 覆盖（凭据字段绝不入库纪律延续）；`main.js`/`manifest.json`/`styles.css` 入仓，commit `b8f1586` 已推远端，API 核 head 一致。
+2. **沙箱代提交边界**：手机侧插件 `data.json` 当前全默认（`autoPullInterval=0`、`autoPullOnBoot=false`）——这是设备态、已被 gitignore 不入库，且手机侧拉取时会用本地值覆盖默认，沙箱不代改；若用户开 5 分钟自动提交，走手机侧设置即可，档案配置清单保留照做版。
+3. **branch tracking 补丁**：todayAgent 仓此前沙箱侧一直走显式 token URL 推送、`.git/config` 无 `branch.main` tracking；已补 `branch.main.remote=origin` + `branch.main.merge=refs/heads/main`（本地项不入仓），手机侧 Obsidian Git 直接 push 不会复现 11-27 的 "No upstream+branch is set!"。
+4. **双仓插件现状对齐**：minis 仓（11-27 装）与 todayAgent 仓（12-02 装）均具备手机侧自动提交能力；日常流程 = 手机侧手动 pull/commit/push + 沙箱侧改库即推，撞车按 11-27 清单「先 pull 再 push」解。
+5. **验收勾项更新**：档案「目标与验收标准」第 4 项由「todayAgent vault 未装」改为「todayAgent vault 12-02 已装，b8f1586 已入仓」。
 
 ## 相关案例/规则
 
