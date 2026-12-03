@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""草稿禁推门禁（02 规则 12）第一次全库执法扫描。
+层域分流：条文层 00-04 须 0 命中；05/06/99 证据层豁免（仅报告不判违规）。
+99-附件 第三方快照按 §11 双轨制整体豁免。
+"""
+import os, re, sys, collections
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "/var/minis/mounts/AI经验沉淀"
+
+# 标记词表：draft=草稿记号, talk=对话转述体/记录体
+MARKERS = {
+    "draft": [r"\bTBD\b", r"\bTODO\b", "占位", "待补", "临时草稿", "待填", "待定稿", r"XXX", "待填占"],
+    "talk":  [r"用户原话", r"用户的原话", "用户指的是", "用户说", "用户原句", "我接住", "接住并",
+              "定版表述", "一句话：", "我的判断", "我这次", "我判", "我再", "我先", "然后我",
+              "我写", "我落", "我改", "我报", "我核", "我验收", "我认了", "接住用户",
+              "我顺手", "我踩", "我误", "我漏", "上面那", "上一轮我", "这轮我"],
+}
+# 层域
+def layer_of(rel):
+    top = rel.split("/")[0]
+    if top in ("00-首页","01-用户画像","02-通用方法论","03-领域规则","04-任务工作流","templates"):
+        return "statute"      # 条文层，门禁作用域
+    if top in ("05-项目档案","06-案例沉淀"):
+        return "evidence"     # 证据层，豁免（06 仅事实与证据段最严格，05 档案整体证据性质）
+    return "thirdparty"       # 99-附件 等，整体豁免
+
+def in_code_fence(lines, i):
+    """第 i 行是否处于 ``` 围栏内"""
+    n=0
+    for j in range(i):
+        if lines[j].lstrip().startswith("```"): n^=1
+    return n==1
+
+per_file=collections.Counter(); samples=collections.defaultdict(list)
+for base,dirs,files in os.walk(ROOT):
+    if ".git" in dirs: dirs.remove(".git")
+    if ".obsidian" in dirs: dirs.remove(".obsidian")
+    for f in files:
+        if not f.endswith(".md") or f=="libmeta.json": continue
+        p=os.path.join(base,f); rel=os.path.relpath(p,ROOT)
+        layer=layer_of(rel)
+        lines=open(p,encoding="utf-8").read().splitlines()
+        for i,line in enumerate(lines):
+            if in_code_fence(lines,i): continue
+            for cls,pats in MARKERS.items():
+                for pat in pats:
+                    if re.search(pat,line):
+                        per_file[(rel,layer,cls)]+=1
+                        if len(samples[(rel,layer,cls)])<4:
+                            samples[(rel,layer,cls)].append(f"  L{i+1}: {line.strip()[:110]}")
+
+print("========== 条文层（00-04 + templates，门禁作用域）命中 ==========")
+hit=0
+for (rel,layer,cls),n in sorted(per_file.items()):
+    if layer!="statute": continue
+    hit+=n
+    tag="草稿记号" if cls=="draft" else "转述体"
+    print(f"\n[{tag}] {rel}  x{n}")
+    for s in samples[(rel,layer,cls)]: print(s)
+print(f"\n条文层总命中: {hit}")
+print("\n========== 证据层（05/06）命中（豁免，仅报告分布） ==========")
+ev=collections.Counter()
+for (rel,layer,cls),n in per_file.items():
+    if layer=="evidence": ev[cls]+=n
+print(dict(ev))
+tp=collections.Counter()
+for (rel,layer,cls),n in per_file.items():
+    if layer=="thirdparty": tp[cls]+=n
+print("99-附件(整体豁免):",dict(tp))
