@@ -18,3 +18,6 @@
 00-首页/关系图谱.png
 00-首页/关系图谱.svg
 00-首页/关系图谱.gdot
+
+# 全库结构化索引（生成物缓存，源.md 优先，重跑 99-附件/tools/libmeta_build.py；单一真相源 §7.3）
+libmeta.json
