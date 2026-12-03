@@ -3,6 +3,8 @@ type: case
 kind: lesson
 domain: 技术
 date: 2026-12-01
+updated: 2026-12-03
+sources: 本仓 git log ba257d7..80f1a49（GitHub YAML 报错现场 + 修复 commit）；关联案例 [[Obsidian图谱幽灵节点空文件]]（报错触发文件）
 status: active
 tags: [case, yaml, frontmatter, github, obsidian]
 ---

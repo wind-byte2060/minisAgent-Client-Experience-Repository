@@ -3,7 +3,8 @@ type: case
 kind: lesson
 domain: Agent 技能工程 / 平台安装
 date: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-03
+sources: 本 agent 会话 npx skills add -g 安装记录；/var/minis/skills/agently-mail/SKILL.md 与 ~/.agents/skills/agently-mail/ 双路径实测对照（安装即消费端核验，12-02）
 status: active
 tags: [case, skill, installation, platform-divergence]
 ---

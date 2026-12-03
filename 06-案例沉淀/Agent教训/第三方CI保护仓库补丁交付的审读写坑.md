@@ -3,7 +3,8 @@ type: case
 kind: lesson
 domain: 工程
 date: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-03
+sources: shared/attachment-orig-name.patch（4 文件 384 行）；shared/attachment-orig-name-NEWISSUE.md 新 issue 正文；门控源码 /tmp/minis-src git apply --check 全过
 status: active
 tags: [case, code, ci, patch, upstream, delivery]
 ---

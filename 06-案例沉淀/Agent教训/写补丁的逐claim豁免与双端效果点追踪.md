@@ -3,7 +3,8 @@ type: case
 kind: lesson
 domain: 工程
 date: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-03
+sources: shared/attachment-orig-name-NEWISSUE.md（6776 B 交付正文含审计核对段）；审计报告 /var/minis/attachments/uploads/______.md（10224 B/133 行）；/tmp/minis-src 裁决源码 @ 1a71df0 与 patch 版 e010e9b
 status: active
 tags: [case, code, patch, delivery, claim, verification, wire-format]
 ---

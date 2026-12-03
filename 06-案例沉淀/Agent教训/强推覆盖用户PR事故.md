@@ -3,7 +3,8 @@ type: case
 kind: lesson
 domain: 运维
 date: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-03
+sources: 本仓 git log 11-29 历史改写线（3eff4f5 baseline + de7a64d 删除 + PR #1 误覆盖）；shared/ai-memory-backup 重写前 tar.gz 快照；refs/original/main 本地旧线 ref（bf0fe9835）
 status: active
 tags: [case, git, shared-repo, force-push, verification]
 ---

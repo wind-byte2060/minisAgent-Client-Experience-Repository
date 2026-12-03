@@ -1,8 +1,9 @@
 ---
 type: project
 phase: 执行
-updated: 2026-12-02
+updated: 2026-12-03
 tags: [project, memory-engineering, backup]
+sources: 本仓 git log 3eff4f5..今日 commit（备份与同步线：重写历史/强推事故/附件清洗/11-30 维护 Agent 定版，含远端 head 核对记录）；GitHub 远端 wind-byte2060/minisAgent-Client-Experience-Repository
 ---
 
 # AI 经验沉淀库备份与同步

@@ -3,6 +3,7 @@ type: case
 kind: lesson
 domain: 技术（LLM API 客户端配置）
 date: 2026-11-30
+updated: 2026-12-03
 status: active
 tags: [case, API限额, 客户端配置, 成本控制, 模型退役]
 sources: 本 agent 会话（2026-11-30 08:xx–09:1x）；存档 shared/agnes-limits/AGNES-API-LIMITS.md、AGNES-CLIENT-STRATEGY.md

@@ -2,12 +2,18 @@
 type: case
 kind: lesson
 date: 2026-12-01
+domain: 工具链 / Obsidian 图谱
+updated: 2026-12-03
 tags: [case, obsidian, ghost-node, 99-附件]
 related: "[[维护纪律]] §5 幽灵空文件判例、[[LLM系统提示词外部档案]]"
+sources: "99-附件/源材料快照-2026-12-01-LLM系统提示词（CL4R1T4S + phistory 快照，82 第三方 md）；99-附件/源材料快照-2026-12-01-外部审计结论/外部审计结论-2026-12-01.txt；git log 3a42c05..8ce2464..de80185..ab0eb2c（四轮处置线）"
 status: active
 ---
 
 # Obsidian 图谱幽灵节点空文件
+
+## 摘要
+手机 Obsidian 图谱出现「打开是空」的幽灵节点：第三方快照（99-附件 82 个 md）内 `[[ ]]` 示例文本被索引进图谱，用户点未解析节点 → Obsidian 在 vault 根自动生成 0 字节 md 壳（四轮复发：仓根 5 壳 → 带目录壳 + 幽灵 .99-附件 vault → 无穷壳目录树 → 手机侧验收闭环）。根因分两层：① 第三方 `[[ ]]` 是开放无穷集合，追壳补黑名单永不收敛（前三轮选错修复层）；② 设备态 graph.json 被 gitignore 排除，本机修复对手机零生效。定版根治全走官方文档化旋钮：壳源主闸门=图谱「Existing files only」（hideUnresolved）+ 图谱过滤 `path:-"99-附件"`（搜索层证据保全）+ sweep v3 fail-closed 清扫（五道熔断 F1-F5）；`userIgnoreFilters` 判废弃（=Excluded files 同机制，联动搜索层）。12-01 13:0x 手机侧三信号全中验收闭环销账。可迁移教训 6 条回血 02 层 fail-closed 纪律 + 修复效果签名验收纪律（详见 [[判定型脚本的fail-closed纪律]]、[[修复效果签名验收纪律]]）。
 
 ## 现象
 用户反馈：手机 Obsidian 图谱里部分节点「打开什么都没有」。

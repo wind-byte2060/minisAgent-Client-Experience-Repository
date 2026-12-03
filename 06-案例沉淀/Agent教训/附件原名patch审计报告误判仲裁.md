@@ -3,7 +3,8 @@ type: case
 kind: lesson
 domain: 工程
 date: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-03
+sources: 审计报告 /var/minis/attachments/uploads/______.md（10224 B，落盘名清洗活样本）；裁决源码 /tmp/minis-src @ 1a71df0（ChatModels.swift 第 15/39 行等）；shared/attachment-orig-name-NEWISSUE.md 修正版
 status: active
 tags: [case, code, audit, review, arbitration, patch]
 ---

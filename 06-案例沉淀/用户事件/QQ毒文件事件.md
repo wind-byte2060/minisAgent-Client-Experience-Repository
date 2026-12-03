@@ -3,7 +3,7 @@ type: case
 kind: incident
 domain: 移动端安全 / 文件系统
 date: 2026-11-12
-updated: 2026-12-01
+updated: 2026-12-03
 status: active
 sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）
 tags: [case, mobile-security, filesystem]
@@ -58,7 +58,7 @@ W/System.err: java.lang.IllegalStateException: cache is closed   # DiskLruCache 
 ### 已尝试修复（全部失败）
 重启 ×多次 / 清缓存 / `pm clear`（外部毒文件静默跳过）/ 卸载重装 ×2（10221→10226，毒树仍属 10200）/ 隔离新建空目录（树级继承即 EACCES）/ 整树 mv 改名（FUSE 失同步，rename 不生效）/ AiSuPass 提权尝试（exploit 目录无 HONOR 机型匹配）。
 
-## 根因三层分解（声明强度分层）
+## 分析链（根因三层分解，声明强度分层）
 1. **主因 — FBE 密钥上下文失效〔推断级〕**：毒树 FBE 密钥上下文绑定旧 uid 10200 应用环境；uid 释放后内核对旧 inode 的 stat/read/open/unlink 拒绝，getdents 仍可见。REV3 据行为特征（旧文件不可达 + 新文件正常 + 同编号新持有者仍被拒）主张 FBE 为主因——**未经内核级实证**（无 dm-crypt/FBE 密钥层直接观测），属最高概率解释而非已证事实。
 2. **叠加 — SELinux MLS category 未随 uid 迁移更新〔实证〕**：c200 vs c226 由 `ls -laZ` 直接观测；但 shell(2000) 可写入毒目录并读新文件，说明 SELinux 非唯一阻断机制。
 3. **表现层 — FUSE 缓存与 ext4 失同步〔实证现象〕**：「名字还在、实体不可达」为直接观测；「FUSE 目录缓存保留旧文件名」是其机制解释。

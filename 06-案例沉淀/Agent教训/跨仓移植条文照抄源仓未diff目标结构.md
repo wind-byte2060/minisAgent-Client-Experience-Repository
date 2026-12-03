@@ -4,6 +4,7 @@ kind: lesson
 domain: 经验库维护 / 跨仓移植 / 单一事实来源
 date: 2026-12-03
 updated: 2026-12-03
+sources: todayAgent 仓 git show 0ff0cb8 与 minis 仓 git show 8f784a9 两仓对照；两仓 libmeta_build.py 作用域 diff（92 vs 39 文件）
 status: active
 tags: [case, cross-repo, porting, drift, diff-adapt]
 ---
