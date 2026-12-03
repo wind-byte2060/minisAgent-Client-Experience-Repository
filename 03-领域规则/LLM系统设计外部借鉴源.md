@@ -2,8 +2,8 @@
 type: domain-rule
 scope: LLM / Agent 系统设计（架构、工具、编排、提示词工程）
 triggers: 本地 LLM/Agent 立项借鉴、工具/MCP 设计参考、Agent 编排模式选型、提示词与系统指令设计、理解外部 Agent 行为边界
-sources: CL4R1T4S（AGPL-3.0，2026-12-01 快照 @ head 93a5847）；phistory.cc（1985 版本快照索引 + 15 agent 最新版全文，2026-12-01 抓取）；2026-12-01 抓取核验
-updated: 2026-12-01
+sources: CL4R1T4S（AGPL-3.0，2026-12-01 快照 @ head 93a5847）；phistory.cc（1985 版本快照索引 + 15 agent 最新版全文，2026-12-01 抓取）；2026-12-01 抓取核验；2026-12-03 联网外部校准复验
+updated: 2026-12-03
 status: active
 tags: [domain, llm, agent, system-prompt, tool-design, reference]
 ---
@@ -44,6 +44,11 @@ tags: [domain, llm, agent, system-prompt, tool-design, reference]
 - 本地 Agent 工具设计：参考 `ZAI/ZCode/Tools.json` + `Codex_Desktop/*_Tools.json` 的 description 写法
 - 本地恶意软件逆向 Agent（[[本地恶意软件逆向Agent]]）：参考 claude-code / codex 的工具契约 + 行为约束块结构，补齐本地系统提示词缺的控制块（每条过本地工程约束）
 - 演进判断：phistory `change.level` + `prompt_fingerprint` 看某 agent 哪次版本改了工具集、设计点处于早期尝试还是稳定实践
+
+## 校准记录（2026-12-03 联网外部校准）
+- **CL4R1T4S**：远端 head 仍 = `93a5847`（2026-11-09 停推，23 天无新 commit），本地快照与线上**零漂移**，继续可用。
+- **phistory.cc**：⚠ 快照（2026-12-01，1985 版）后已新增 **11 版**（15 agent / 24 variant 数不变，总版本 1985→1996）——claude-code 2.1.332→2.1.334、grok 1.0.92→1.0.97、antigravity/omp/openclaw 各 +1~2。引用「演进节奏 / 某设计点是否稳定实践」前**须现抓 manifest 核最新版**，不得直接用 12-01 快照下跨日结论（→ 规则 4/5 时效段，本条为其实例触发）。
+- 复核口径：以上为 2026-12-03 子代理 + 主 Agent 独立复核（GitHub API / phistory.cc 首页），仅记事实，未改快照。
 
 ## 边界
 - 单条提示词/工具的技术解读仍走 02 层方法（[[面向Agent的工具设计纪律]] 等），本文件只服务「外部设计实例借鉴」这一子域。

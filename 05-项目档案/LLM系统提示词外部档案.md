@@ -36,6 +36,11 @@ tags: [project, llm, agent, system-prompt, external-archive]
 - **活档案不追更**：快照是 2026-12-01 横截面；两源持续更新，本次引用须带时间戳，跨日后结论可能失效（不删除、不写死）。
 - **抓取坑**：phistory 全文须带浏览器 UA / 用 curl（Python urllib 默认 UA → 403）；manifest 嵌在首页 HTML `<script id="manifest">` 内，无独立 manifest.json（站点 404）。详见 [[LLM系统设计外部借鉴源]] 的抓取方法段。
 
+## 校准记录（2026-12-03 联网外部校准）
+- **CL4R1T4S**：远端 head 仍 `93a5847`（2026-11-09 停推），本地快照零漂移，两源结论维持原判定。
+- **phistory.cc**：⚠ 快照 1985 版后新增 **11 版**（总 1985→1996，15 agent / 24 variant 数不变；claude-code/grok/antigravity/omp/openclaw 有新版）。本档案 12-01 的「最新版全文」已非最新——引用演进结论前须现抓 manifest（→ [[LLM系统设计外部借鉴源]] 校准记录段同址）。
+- 复核口径：2026-12-03 子代理初报 + 主 Agent 独立复核（GitHub API / phistory.cc 首页 / git ls-remote），仅记事实，快照文件未动。
+
 ## 状态与下一步
 
 探索期。待用户驱动：① 本地项目设计时需要借鉴某家 Agent 的提示词/工具写法时，按 03 层方法定向调取（不全量加载），每条过本地工程约束；② 发现可迁移的设计模式/控制结构 → 抽 02/03，本档案只留证据。
