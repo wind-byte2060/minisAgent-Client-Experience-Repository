@@ -2,7 +2,7 @@
 type: methodology
 domain: 领域无关
 sources: AI经验沉淀库 Git 备份/同步/改写实操沉淀（2026-11-27 00-首页 + 05 项目档案；回血提炼；11-29 强推覆盖用户 PR 事故回血：规则 7 操作化为硬闸门 + 新增规则 8）
-updated: 2026-11-29
+updated: 2026-12-04
 status: active
 tags: [methodology, git, ops, version-control]
 ---
@@ -28,6 +28,7 @@ tags: [methodology, git, ops, version-control]
 5. **凭据红线**：含 token/密码/密钥的文件（如插件 `data.json`）**绝不进版本控制**；push 凭据走一次性 URL（`https://x-access-token:…@`）不落 `.git/config`。已误入版本控制的凭据：**轮换 token + 改写历史**，仅删除最新文件不够。
 
 6. **挂载/保护层的删除拦截不是 bug 是 feature**：`Operation not permitted` + "用户未应答自动取消"= 保护机制工作正常。此时**不得换命令/路径重试**；向用户说明"要删什么、为什么"，等用户显式应答后由用户放行。
+   **6a 保护/挂载目录的文件「修改」同样要防残骸（2026-12-04 LMD 沉淀批回血）**：闸门不只拦删除——`sed -i` / `perl -i` 的写路径是「写随机后缀临时文件 → rename 覆盖」，rename 那步在受保护目录会被闸门拦，但**已写出的临时文件残留成 `<原名>.m<随机串>` 垃圾**（如 `信息源分级与核验.mdeoBcll`）。故：① 在 app 保护/挂载目录改文件用**原子写**（app 原生 file_edit / 直接覆写），不 `sed -i`——后者既可能字段没改成功（撞闸回滚）又留残骸，双重劣于原子写；② 该区任何 `git add` **逐个指名**（`git add a b c`），**不 `add -A` / `add .`**——逐个 add 时残骸是未跟踪状态进不了 commit，`add -A` 会把随机后缀垃圾一并提交进库。
 
 7. **force push 前与协作方对账（硬闸门）**：任何 force push 前先 `fetch` 目标分支并比对本地；远端 head 存在本地历史之外的 commit（协作方可能已推送/网页端合并过 PR）→ **停手，报给用户，不推**。网页端/他端操作不产生本地 ref，`git log` 不是共享仓库的真相源；以本地状态为基准的强推 = 盲覆盖（11-29 事故：用户网页端合并 PR 后沙箱两次未 fetch 强推，第二次直接盖掉该 PR）。改写后告知协作方"旧 hash 作废、本地 ref 残留不影响同步（协作方只认 main）"。
 
