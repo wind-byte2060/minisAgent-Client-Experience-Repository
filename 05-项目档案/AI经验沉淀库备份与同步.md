@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 执行
-updated: 2026-12-03
+updated: 2026-12-05
 tags: [project, memory-engineering, backup]
 sources: 本仓 git log 3eff4f5..今日 commit（备份与同步线：重写历史/强推事故/附件清洗/11-30 维护 Agent 定版，含远端 head 核对记录）；GitHub 远端 wind-byte2060/minisAgent-Client-Experience-Repository
 ---
@@ -13,9 +13,9 @@ sources: 本仓 git log 3eff4f5..今日 commit（备份与同步线：重写历�
 经验沉淀库（本 Obsidian vault）异地留存可回滚。验收：
 
 - [x] 库内存在可回滚版本历史（本地 git 仓库 + 基线 commit）
-- [x] 远程仓库已接收基线与后续维护 commit（双仓 12-02 API 核验一致）
+- [x] 远程仓库已接收基线与后续维护 commit（三仓 12-05 API 核验一致）
 - [x] 打包快照可作为不依赖 git 的兜底副本
-- [x] Obsidian 手机端具备独立自动提交能力（minis vault 插件 11-27 已装；todayAgent vault 插件 12-02 已装，b8f1586 已入仓）
+- [x] Obsidian 手机端具备独立自动提交能力（minis vault 插件 11-27 已装；todayAgent vault 插件 12-02 已装，b8f1586 已入仓；WorkBuddy vault 插件 12-04 已装，持久 origin + branch tracking 12-05 补齐）
 
 ## 关键事实（证据，非规则）
 
@@ -27,13 +27,14 @@ sources: 本仓 git log 3eff4f5..今日 commit（备份与同步线：重写历�
 - 沙箱 uid 与 vault uid 不一致，已 `git config --global --add safe.directory` 加白名单；
 - tarball 兜底：`shared/ai-memory-backup/AI经验沉淀-snapshot-20261127.tar.gz`（校验可解开）。
 
-**远程仓库（2026-12-02 双仓格局）**
+**远程仓库（2026-12-05 三仓格局）**
 
 - 本仓（minis vault）：`github.com/wind-byte2060/minisAgent-Client-Experience-Repository`，`main` 分支；由旧仓 `obsidian-agent-pool` 改名而来（旧仓 id `1473987612`，GitHub 旧名 301 重定向到现名，手机 Obsidian Git 的 `origin` 无需改动）；
 - **渠道定位（用户 11-29/11-30 定版）：备份而非分发**——公开可访问 ≠ 主动再分发；本仓现公开（2026-12-02 API 核验 `private: False`，11-29 三重协议落仓后即公开），合规边界见 [[02-通用方法论/多源许可合规纪律|多源许可合规纪律]] 与仓根 LICENSE 例外 2；
 - 姊妹仓（todayAgent vault）：`github.com/wind-byte2060/todayAgent-Client-Experience-Repository`，**私有**，11-29 建立，同步链路独立（维护纪律 §9）；12-02 API 核验 head `ad61c0e` 与本地一致；
-- 双仓推送惯例（**自动推送，用户定 11-27**）：库内容一有变动，沙箱立即 commit 并 push 到对应远程；token 走一次性 URL（`https://x-access-token:…@github.com/…`），**不写入 `.git/config`**；推后用 GitHub API 核对 hash（`git ls-remote` 曾误报 401，弃用）。
-- fine-grained token `obsidian-agent-pool-phone`：有效期至 2027-11-26；token 值存于应用环境变量 `GITHUB_TOKEN`（库内不落痕）。12-02 核查：同一 token 对双仓 API 均可用（minis 仓 200 / todayAgent 仓 200）；token 页 Repository access 如需追加新仓仍按踩坑记录补勾（改授权不改 token 值）。
+- WorkBuddy 仓（WorkBuddy vault，12-05 登记）：`github.com/wind-byte2060/WorkBuddyAgent-Client-Experience-Repository`，**公开**（12-05 API 核验 `private: False`），12-04 建仓（空仓）；12-05 `git init` + 首次全量 root commit `7aa857b`（29 文件：六层结构 + templates + 三重协议 + .obsidian 插件本体），token URL 推送并同日补齐持久 `origin` + `branch.main` tracking（教训见下文 branch tracking 补丁线），API 核验远端 head = 本地；
+- 三仓推送惯例（**自动推送，用户定 11-27**，12-05 新增 WorkBuddy 仓）：库内容一有变动，沙箱立即 commit 并 push 到对应远程；token 走一次性 URL（`https://x-access-token:…@github.com/…`），**不写入 `.git/config`**；推后用 GitHub API 核对 hash（`git ls-remote` 曾误报 401，弃用）。
+- fine-grained token `obsidian-agent-pool-phone`：有效期至 2027-11-26；token 值存于应用环境变量 `GITHUB_TOKEN`（库内不落痕）。12-02 核查：同一 token 对双仓 API 均可用（minis 仓 200 / todayAgent 仓 200）；12-05 WorkBuddy 仓核查（200，permissions admin/maintain/push 全 true）；token 页 Repository access 如需追加新仓仍按踩坑记录补勾（改授权不改 token 值）。
 - 踩坑记录：建 token 时 Repository access 与 Permissions 均漏勾（"does not have access to any repositories" / 0 permissions），后经 token 页两次 Edit 补全——fine-grained token 改授权**不改变 token 值**，应用侧无需更新。
 
 **OBSIDIAN_GIT 配置检查（2026-11-27，现状）**
@@ -50,9 +51,10 @@ sources: 本仓 git log 3eff4f5..今日 commit（备份与同步线：重写历�
 
 ## 状态与下一步
 
-- 状态（2026-12-02 刷新）：双仓「本地 git + 远程仓库 + tarball」三层备份均已生效；**自动推送惯例**：库内容一有变动，沙箱立即 commit + push（不保留未推送 commit），推后 API 核 hash。12-02 API 核验：本仓 head `45b80b3`、todayAgent 仓 head `ad61c0e`，均与本地 main 一致，无积压未推 commit。
-- 手机端 **Obsidian Git** 插件：本 vault 11-27 已装并跑通（下方「插件配置」段为准，配置清单保留给后续重装/换机照做）；**todayAgent vault 12-02 已装**（Obsidian Git v2.44.0，`isDesktopOnly: false`；插件本体 + `community-plugins.json` 入仓 `b8f1586`，`data.json` 按该仓 `.gitignore` 第 9 行排除——凭据字段不入库纪律延续）。两仓插件分工就此对齐：日常流程各手机侧手动「Pull / Commit and push」，沙箱侧仍是改库即 commit+push 的主通道。
+- 状态（2026-12-05 刷新）：三仓「本地 git + 远程仓库 + tarball」三层备份均已生效；**自动推送惯例**：库内容一有变动，沙箱立即 commit + push（不保留未推送 commit），推后 API 核 hash。12-05 API 核验：本仓 head `4cb76e0`、todayAgent 仓 head `0ff0cb8`（同日清掉 13 个积压 commit）、WorkBuddy 仓 head `7aa857b`（首次入库），均与本地 main 一致。
+- 手机端 **Obsidian Git** 插件：本 vault 11-27 已装并跑通（下方「插件配置」段为准，配置清单保留给后续重装/换机照做）；**todayAgent vault 12-02 已装**（Obsidian Git v2.44.0，`isDesktopOnly: false`；插件本体 + `community-plugins.json` 入仓 `b8f1586`，`data.json` 按该仓 `.gitignore` 第 9 行排除——凭据字段不入库纪律延续）。三仓插件分工就此对齐：日常流程各手机侧手动「Pull / Commit and push」，沙箱侧仍是改库即 commit+push 的主通道（WorkBuddy vault 插件 12-04 装，`data.json` 按该仓 `.gitignore` 排除；持久 `origin` + `branch.main` tracking 12-05 补齐，见下方 branch tracking 补丁线）。
 - **todayAgent 仓 branch tracking 补丁（12-02 补）**：该仓此前沙箱侧一律显式 URL 推送、`.git/config` 无 `branch.main` tracking，手机侧 Obsidian Git 直接 push 会复现 11-27 踩坑「Aborted. No upstream+branch is set!」。已在沙箱侧 `git config branch.main.remote origin` + `branch.main.merge refs/heads/main`（本地项不入仓）；手机首次 pull 后即生效。
+- **12-05 WorkBuddy 仓接入时同模式第三次发生并已补**：首次 commit 推送走一次性 token URL 但漏配持久 `origin` + `branch.main` tracking，手机 Obsidian Git 插件反复弹提示（用户报「又出现提示」才定位）；补法 = `git remote add origin`（裸 HTTPS；token 不内嵌 config，走 Obsidian 密码库 `agentkey`）+ `branch.main.remote/merge`（本地项不入仓），fetch 后与 API 远端 head 核验一致。教训泛化与验收判据见下方「踩坑记录」段 12-05 条。
 - 本地 `refs/original/main`（11-27 改写残留）12-02 核查已不在（`git for-each-ref refs/original` 为空）；旧线历史备份现为 tarball 兜底 + git 历史。
 
 ## 手机端 Obsidian Git 配置清单（照做版，2026-11-27 写入）
@@ -98,6 +100,7 @@ sources: 本仓 git log 3eff4f5..今日 commit（备份与同步线：重写历�
 - 手机端 Obsidian Git push 报 "Aborted. No upstream+branch is set!" → 沙箱侧 `git remote add origin` 时未设 branch tracking。修复：`git config branch.main.remote origin` + `git config branch.main.merge refs/heads/main`（共享 `.git/config`，手机侧立刻生效）。
 - 手机端手动改库文件后**只做了 commit、push 因 upstream 缺失中断**，手机侧 test 行遗留在工作区。沙箱侧把手机侧改动（模板 test 行 + 插件安装痕迹）代提交并清理，手机端重新 pull 后恢复正常。
 - 凭据教训：插件 `data.json` 在文件里以键值形式存用户名/密码/token 引用，**一 commit 进 git 历史就擦不掉**——入库前必须检查 `git diff` 确认无 data.json 路径。
+- **12-05 WorkBuddy 仓，branch tracking 遗漏第三次发生**：新仓接入时首次 commit 走一次性 token URL 推上去，`.git/config` 未配持久 `origin` + `branch.main` tracking，手机 Obsidian Git 插件反复弹提示（用户报「又出现提示」才定位）。模式泛化：**一次性 token URL 只是推送手段，持久 origin + tracking 才是同步链路最后一公里；建仓验收判据 = 手机插件状态栏 `origin/main` 无红点，推送成功 ≠ 链路打通**（11-27 首发生 → 12-02 todayAgent 补丁 → 12-05 本次；通用步骤已登记 [[维护纪律]] §9 第 5 条）。
 
 ## 历史改写（2026-11-27，用户要求清理 test 历史）
 
@@ -151,6 +154,15 @@ sources: 本仓 git log 3eff4f5..今日 commit（备份与同步线：重写历�
 3. **branch tracking 补丁**：todayAgent 仓此前沙箱侧一直走显式 token URL 推送、`.git/config` 无 `branch.main` tracking；已补 `branch.main.remote=origin` + `branch.main.merge=refs/heads/main`（本地项不入仓），手机侧 Obsidian Git 直接 push 不会复现 11-27 的 "No upstream+branch is set!"。
 4. **双仓插件现状对齐**：minis 仓（11-27 装）与 todayAgent 仓（12-02 装）均具备手机侧自动提交能力；日常流程 = 手机侧手动 pull/commit/push + 沙箱侧改库即推，撞车按 11-27 清单「先 pull 再 push」解。
 5. **验收勾项更新**：档案「目标与验收标准」第 4 项由「todayAgent vault 未装」改为「todayAgent vault 12-02 已装，b8f1586 已入仓」。
+
+## 维护记录（2026-12-05，WorkBuddy 仓登记 + 三仓体检）
+
+触发：用户报「WorkBuddy 仓没 token 推不上去，本地已完成」，后报「又出现提示」。真值核查：「没 token」是表象——实为**本地挂载目录从未 `git init`**（无 `.git`）；远端仓 12-04 已建（空仓，公开），`GITHUB_TOKEN` 对该仓 admin/maintain/push 全权限（API permissions 端点核）。
+
+1. **WorkBuddy 仓初始化与首次入库**：`git init -b main` + 每仓 user 身份配置（`Wind-byte2060 <Wind-byte@qq.com>`；git 无全局身份，须每仓配）→ 按目录逐个指名 add（挂载区铁律，不用 `add -A`；`.gitignore` 自动滤掉 `.trash/`、obsidian-git `data.json`、`workspace-mobile.json` 等设备态文件）→ 29 文件 2210 行 root commit `7aa857b` → token 一次性 URL push → API 核远端 head = 本地 = `7aa857b`。
+2. **branch tracking 补齐（建仓教训第三次发生）**：手机插件弹提示根因 = 该 `.git` 无持久 `origin`（本次 token URL 推送合规未写 token 进 config，但漏配 origin）。补法完成，教训泛化与验收判据见「踩坑记录」段 12-05 条与 [[维护纪律]] §9 第 5 条。
+3. **三仓体检**：minis 仓本地 = 远端 = `4cb76e0` 干净无需动；todayAgent 仓本地 `0ff0cb8` 领先远端 13 个 commit（12-02~12-04 积压未推，纯 ahead 无分叉）→ token URL push 对齐；WorkBuddy 仓为首次入库。三仓 API 核 main head 全部 = 本地 head。
+4. **新仓推不上去分诊四查**：① 本地目录是否已 `git init` ② token 对目标仓的权限档位（403 三探针分档，见 [[06-案例沉淀/Agent教训/外部API403权限报错未按档位定位把改了token页面当权限已生效|403 档位定位 lesson]]）③ 远端仓是否已建 ④ 本地是否分叉需 rebase——先分诊四查，不直接归因「没 token」。
 
 ## 相关案例/规则
 
