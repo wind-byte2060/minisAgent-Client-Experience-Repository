@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 验证
-updated: 2026-11-26
+updated: 2026-12-05
 sources: HRKill_1.0.0.204_安全能力评估报告_配色正式版.pdf（V3.2 正式版，45 页，2026-11-19，基于 V2.3 静态逆向 + 后续 REA + IOCTL 动态仿真证据）
 status: active
 tags: [project, security-product, hrkill, reverse-engineering]
@@ -44,3 +44,4 @@ V3.2 正式版已交付（2026-11-19）。下一步：① P00 完成 60 码证�
 - 方法：[[证据控制链]]、[[动作-效果分离与验证纪律]]（「仿真成功≠宿主验证通过」是其实例化）
 - 工作流：[[04-任务工作流/逆向工程任务工作流|逆向工程任务工作流]]（原始证据 + 可复现命令交付）
 - 领域框架：[[Cybersecurity_Research_Framework]]
+- 外部参照系：[[03-领域规则/逆向工程与恶意软件分析外部参照系|逆向工程与恶意软件分析外部参照系]]（§1 火绒官方渠道 `www.huorong.cn`/`bbs.huorong.cn` 家族讨论、§3 YARA/capa 写检测规则、§4 Malware Bazaar 取样对照）
