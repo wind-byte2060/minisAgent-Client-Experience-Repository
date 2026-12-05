@@ -2,7 +2,7 @@
 type: methodology
 domain: 领域无关
 sources: AI经验沉淀库 Git 备份/同步/改写实操沉淀（2026-11-27 00-首页 + 05 项目档案；回血提炼；11-29 强推覆盖用户 PR 事故回血：规则 7 操作化为硬闸门 + 新增规则 8）
-updated: 2026-12-04
+updated: 2026-12-05
 status: active
 tags: [methodology, git, ops, version-control]
 ---
@@ -33,6 +33,8 @@ tags: [methodology, git, ops, version-control]
 7. **force push 前与协作方对账（硬闸门）**：任何 force push 前先 `fetch` 目标分支并比对本地；远端 head 存在本地历史之外的 commit（协作方可能已推送/网页端合并过 PR）→ **停手，报给用户，不推**。网页端/他端操作不产生本地 ref，`git log` 不是共享仓库的真相源；以本地状态为基准的强推 = 盲覆盖（11-29 事故：用户网页端合并 PR 后沙箱两次未 fetch 强推，第二次直接盖掉该 PR）。改写后告知协作方"旧 hash 作废、本地 ref 残留不影响同步（协作方只认 main）"。
 
 8. **双通道核对与 API 误报复核**：操作完成度按层裁决——commit 级 = REST API hash 核对；分支级 = git 协议（`ls-remote`、`push --delete`，权威、无缓存）。两通道结论矛盾时以 git 协议重查裁决，不猜。破坏性 API 调用返回 404/错误 ≠"操作失败"：分支名含 `/` 会触发 REST 解析歧义的 404 误报（操作实际可能已成功），且 mutation 后即时 GET 可能读到陈旧数据（缓存）；重试前先独立通道交叉验证，避免重复破坏性操作（11-29 分支删除事件：`DELETE /branches/inbox%2Fagent-drop` 误报 404 + 缓存列表残留，git 协议 `:refs/heads/…` 才是权威）。
+
+9. **不可逆卡点停止前必须 checkpoint 留底（2026-12-05 沉淀批回血）**：会话粒度 ≠ 事务粒度——会话随时被卡点（外部 403/系统挂/用户离开）打断，git 的事务单元是 commit。任务停在不可逆卡点时，停止前过三问：① 已完成产物 commit 了吗？② push 了吗？③ 未完成部分在库里**显式登记**为开放遗留（05 档案 pending 段 / 当日日志 / 一条 `WIP:` commit）了吗？三者缺一即"没收尾"，不得把"卡住了"上报成"做完了"。顺序不可倒：先 commit/push 已完成、再登记遗留、才允许停在卡点——颠倒的顺序依赖设备的偶发保护（Trash/删除闸门）而非纪律。新一轮回接"继续"类任务时，第一个动作 = `git status` + `git log` 对照定位 working tree 里的暗债务（uncommitted 改动是任务未完成的物理证据，且半完成态有独立危害：索引未登记=新内容路由不到、设备噪音不 ignore=污染每次 status、脏表不还原=淹没真改动 diff）。
 
 ## 触发
 任何含 force push 的 git 维护操作；test/垃圾 commit 清理；多设备共享 git 仓库的日常运维；误入版本控制的临时文件/凭据清理。
