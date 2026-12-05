@@ -1,8 +1,8 @@
 ---
 type: methodology
 domain: 领域无关（LLM 系统/Agent 架构选型；对象可替换为工作流编排、多 Agent 系统、单 Agent+工具）
-sources: 跨外部回血：Anthropic《Building effective agents》（官方，2026-11-30 抓取 200）；与「自主分析Agent的工程纪律」§1（组件取舍由失败驱动）成对
-updated: 2026-11-30
+sources: 跨外部回血：Anthropic《Building effective agents》（官方，2026-11-30 抓取 200）+ OpenAI《A Practical Guide to Building Agents》PDF（官方，Wayback 20250415 快照，2026-12-05 pdftotext 全文核验，第二厂商佐证）；与「自主分析Agent的工程纪律」§1（组件取舍由失败驱动）成对
+updated: 2026-12-05
 status: active
 tags: [methodology, llm, architecture, agent, workflow]
 ---
@@ -23,6 +23,10 @@ tags: [methodology, llm, architecture, agent, workflow]
    - **evaluator-optimizer**（评估-优化）：生成-评审-改写循环，需质量门禁。
    选哪个由任务结构决定，不堆叠。
 4. **每个组件写明输入/输出契约**：组件之间传什么、谁验证边界，不靠隐式共享上下文。
+5. **run 循环必须有退出条件与止损边界**（OpenAI 佐证，2026-12-05）：自主 agent 的 run 循环缺退出条件是失控根因；设「失败阈值 + 高风险不可逆动作」两触发的人工介入点，agent 撞上即停手交人。
+   为什么：无退出边界的开放循环 + 不可逆动作 = 单次故障放大成级联损害（呼应 03 参照系 ASI08 级联失效）。
+6. **guardrails 按风险面分型配置**（OpenAI 佐证，2026-12-05）：护栏不是单开关，按 Relevance / Safety / PII / Moderation / Tool 风险五级分类配置，哪面高风险哪面强控制。
+   为什么：一刀切护栏要么误伤正常流量要么漏高风险面；分型配置让控制强度与风险面匹配（应用层护栏选型基准见 [[Agent安全外部参照系]] LLM Top10）。
 
 ## 触发
 新 LLM/Agent 系统立项；给任务加/砍编排组件；「为什么用了多 Agent」被质疑时。
@@ -34,4 +38,5 @@ tags: [methodology, llm, architecture, agent, workflow]
 ## 关联
 - 上游：[[自主分析Agent的工程纪律]] §1（组件取舍由失败驱动，本条是其展开）
 - 下游：[[多Agent编排纪律]]（orchestrator-workers 模式的操作层）
-- 信息源：Anthropic《Building effective agents》（官方/厂商，2026-11-30；规则本身可入库，锚点标此来源）
+- 安全面：规则 5/6（run 退出边界 + guardrails 分型）的威胁面基准 → [[Agent安全外部参照系]]（OWASP LLM/Agentic Top10）
+- 信息源：Anthropic《Building effective agents》（官方/厂商，2026-11-30）+ OpenAI《A Practical Guide to Building Agents》（官方/厂商，规则 5/6 锚点，2026-12-05 Wayback 全文核验）；规则本身可入库，锚点标此来源
