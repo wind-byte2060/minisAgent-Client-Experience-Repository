@@ -5,7 +5,17 @@
 """
 import os, re, sys, collections
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else "/var/minis/mounts/AI经验沉淀"
+# D1 修复（2026-12-07）：默认 ROOT 由写死的旧挂载名 /var/minis/mounts/AI经验沉淀
+#（现已改名 AI经验沉淀池 → 指向不存在的目录，无参跑静默 0 命中 exit 0 = 假绿）改为 CWD 感知：
+# 在 vault 根下直接无参跑即扫当前目录；显式传参则扫指定路径。
+# fail-closed：库根不可识别（缺条文层目录）即 stderr 报错 + exit 2，绝不静默假绿。
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+if not any(os.path.isdir(os.path.join(ROOT, t))
+           for t in ("00-首页", "01-用户画像", "02-通用方法论", "03-领域规则", "04-任务工作流", "templates")):
+    sys.stderr.write(
+        f"[gate_scan] FAIL-CLOSED: 库根不可识别（无条文层目录）: {ROOT}\n"
+        f"  请在 vault 根目录下运行，或显式传 vault 根路径: python3 gate_scan.py <vault根>\n")
+    sys.exit(2)
 
 # 标记词表：draft=草稿记号, talk=对话转述体/记录体
 MARKERS = {
