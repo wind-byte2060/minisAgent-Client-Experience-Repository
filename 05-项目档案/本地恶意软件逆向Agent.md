@@ -91,6 +91,13 @@ FIELD_RUN_AUDIT 现场日志确认并修复：强制 YARA 初筛（分析循环�
 
 **开环记账（两件未拿到，不进结论）**：① 1207c round 4 被 900s 强断时的工具卡点未回传（判据面欠账，「看门狗段」假设维持未排除）；② vc 引擎基线版本未回传（3.90.0 / 3.8.3+patch / 其他不明，本次实跑面无法映射到 117 文件 Manifest，3.90 会话抽取数字维持「未实跑核实」）。12-07 会话段「chat 看门狗段未核销」两项欠账挂此，拿到任一即核销。
 
+## 本地工具链安装（2026-12-07，Alpine/PRoot aarch64 沙箱实装）
+LMA 3.90.0 工作流核心 + 系统分析工具链在本沙箱实装（`/var/minis/shared/lma/lma-agent-workflow/.venv`，venv 隔离，doctor 全绿、117/117 测试）：
+- **已装**：lma-workflow 3.90.0 / floss 3.2.0 / capa 10.0.0 / volatility3 2.28.2（入口 `vol`/`volshell`）/ yara 4.5.2 / radare2 5.9.8；系统侧补 `gcc/g++/make/musl-dev/binutils`（编译器族）+ `python3-dev`（Python 开发头文件，正确包名，`py3-dev` 不存在）。
+- **踩坑（→ [[02-通用方法论/失败诊断与根因定位纪律|失败诊断与根因定位纪律]] 规则 6/7，[[06-案例沉淀/Agent教训/本地C扩展装不上误判环境不行未读编译错误逐项补缺失件|本地 C 扩展安装 lesson]]）**：① `python-flirt`/`binary2strings` 需本地 C 编译，缺编译器族 + 缺 `Python.h`（开发头文件），笼统判「环境编不了」反复复发——读具体编译错误逐项补缺失件才通；② 多个含 C 编译的包同批并发编译触发沙箱 OOM/proot SIGKILL（exit 130），单轮被打断全批作废——改**先基件（python-flirt）后上层、逐个串行 + 后台 nohup + 轮询**；③ 代理 MITM 瞬时抖动报 `ProxyError` 假「网络装不了」，换直连假设重诊即过；④ trash 闸门冒出「894/8 items moved」提示，核对=只截 pip 清理的旧版 `dist-info` RECORD 元数据，非本体丢失（判据=`lma-workflow --version` 仍在 + 逐包 `--version`）。
+- **已知缺口（不阻塞 LMA 核心，缺则任务自动降级 `unavailable`）**：binwalk（镜像仅 2.1.0 残缺已卸、官方 PyPI 3.x 不可达）、rizin/diec/ghidra/java 未装。
+- **判例**：C 扩展在本 Alpine 沙箱可编译（非「编不了」），前置条件=编译器族 + 语言开发头文件 + 构建工具三族齐备；pip 装 C 扩展被 trash 闸门捕获的 RECORD 是清理旧元数据，无害可恢复。
+
 ## 状态与下一步
 设计文档齐备（部署 V2.0 + 实施指南 + 连接方式 + 缺口审计）。下一步（指南原文定调）：**进入源码工程实现，不继续扩理论架构**——从 `model_client.py`、`tool_registry.py`、`agent.py` 三模块打通本地模型↔工具调用链路；按缺口审计的执行顺序，第一阶段=可靠性缺口（子进程终止 + ToolRunMetadata + TransformEvidence + 覆盖矩阵 + 黄金语料）先行。
 
