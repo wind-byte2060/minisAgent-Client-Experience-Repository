@@ -23,3 +23,7 @@
 libmeta.json
 # 设备相关页面预览态，不入库（多设备会互相覆盖）
 .obsidian/page-preview.json
+
+# 工具运行产生的字节码缓存（libmeta/gate 等），不入库
+__pycache__/
+*.pyc
