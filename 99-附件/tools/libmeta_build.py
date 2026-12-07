@@ -39,12 +39,19 @@ for rel in files:
         try:
             import yaml
             fm = yaml.safe_load(m.group(1)) or {}
+            # 外部审计 F5：frontmatter 顶层合法但非 dict（如 YAML list）时 .get 崩，
+            # 纳入既有 _YAML_ERROR 降级通道
+            if not isinstance(fm, dict):
+                fm = {"_YAML_ERROR": "frontmatter 顶层非字典: " + type(fm).__name__}
         except Exception as e:
             fm = {"_YAML_ERROR": str(e)}
     files[rel]["frontmatter"] = fm
     files[rel]["basename"] = os.path.splitext(os.path.basename(rel))[0]
+    files[rel]["text"] = txt  # 外部审计 F12：正文一次读，后段复用（原 frontmatter/lesson/bad 三段各读一次）
 
 # ---- 双链扫描（行内代码与围栏感知，同 §5 判例） ----
+# 外部审计 F1：双链锚点 [[Note#Heading]] 的 #Heading 是锚点非笔记名，
+# target 须剥锚点再判（与 generate_graph 的 [^\]|#] 口径对齐，防锚点双链假阳 broken）
 link_re = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]")
 base_names = set(v["basename"] for v in files.values())
 out_links, in_refs = {}, {}
@@ -57,7 +64,7 @@ for rel in files:
         if in_fence: continue
         line2=re.sub(r"`[^`]*`","",line)
         for mm in link_re.finditer(line2):
-            t=mm.group(1).replace("\\","").split("/")[-1].strip()
+            t=mm.group(1).replace("\\","").split("/")[-1].split("#")[0].strip()  # F1：剥锚点（[[Note#Heading]] 的 target=Note）
             if t and not t.startswith("http"):
                 if t in base_names: targets.add(t)
     out_links[rel]=sorted(targets)
@@ -68,8 +75,7 @@ for rel in files:
 lessons = sorted([r for r in files if r.startswith("06-案例沉淀/Agent教训/")])
 lesson_hits = {}
 for rel in files:
-    p=os.path.join(BASE,rel)
-    text=open(p,encoding="utf-8").read()
+    text=files[rel]["text"]  # F12：复用 frontmatter 段缓存，不再重复读
     for L in lessons:
         lb=os.path.splitext(os.path.basename(L))[0]
         # 该 06 lesson 是否（双链或正文）引用了 rel
@@ -87,7 +93,7 @@ for rel in files:
         if in_fence: continue
         line2=re.sub(r"`[^`]*`","",line)
         for mm in link_re.finditer(line2):
-            t=mm.group(1).replace("\\","").split("/")[-1].strip()
+            t=mm.group(1).replace("\\","").split("/")[-1].split("#")[0].strip()  # F1：剥锚点（[[Note#Heading]] 的 target=Note）
             if not t or t.startswith("http"): continue
             if t not in base_names: bad.append((rel,t))
 

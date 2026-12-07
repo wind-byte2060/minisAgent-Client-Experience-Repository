@@ -29,9 +29,10 @@ LAYER_LABELS = {
 }
 
 def layer_of(rel):
-    # 兼容两层结构：agent目录/层目录/…；无 agent 前缀时按顶层目录直接判
+    # 11-29 拍平后库内容直接在 vault 根，按第一个路径段识别层（外部审计 F7：
+    # 原"两层兼容"分支因 LIB_DIR='' 恒不生效，已删；两层结构已不存在）
     parts = rel.split('/')
-    top = parts[1] if len(parts) > 1 and parts[0] == LIB_DIR else parts[0]
+    top = parts[0]
     if re.match(r'^\d\d-', top):
         return top[:2]
     if top == '99-附件':
@@ -81,13 +82,7 @@ lines = [
     f'  node [fontname="{FONT}", fontsize=13, shape=ellipse];',
     '  edge [color="#bdc3c7"];',
 ]
-cells = '&lt;TR&gt;'
-for k in LAYER_COLORS:
-    c = LAYER_COLORS[k]
-    cells += f'&lt;TD BGCOLOR="{c}"&gt;&nbsp;&nbsp;&lt;/TD&gt;&lt;TD&gt;{LAYER_LABELS[k]}&lt;/TD&gt;'
-lines.append(f'  legend [shape=table, margin=0, cellpadding=4, cellborder=0, fontsize=11, label=<{cells}&lt;/TR&gt;&lt;/TABLE&gt;>;'.replace('&lt;TABLE', '<TABLE').replace('&lt;/TABLE&gt;>', '</TABLE> >'))
-# 上面一行 HTML 拼接易错，改用直接拼接整段
-lines = lines[:-1]
+# 外部审计 F6：删废弃的图例第一版拼接（cells + lines[:-1] 死代码），只留 table 直拼版
 table = ('<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">'
          + ''.join(f'<TR><TD BGCOLOR="{LAYER_COLORS[k]}">&nbsp;&nbsp;</TD><TD>{LAYER_LABELS[k]}</TD></TR>'
                    for k in LAYER_COLORS)

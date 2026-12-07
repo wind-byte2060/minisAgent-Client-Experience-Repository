@@ -34,24 +34,24 @@ def layer_of(rel):
         return "evidence"     # 证据层，豁免（06 仅事实与证据段最严格，05 档案整体证据性质）
     return "thirdparty"       # 99-附件 等，整体豁免
 
-def in_code_fence(lines, i):
-    """第 i 行是否处于 ``` 围栏内"""
-    n=0
-    for j in range(i):
-        if lines[j].lstrip().startswith("```"): n^=1
-    return n==1
-
+# 外部审计 12-07 三连修：
+# F9: 围栏判定改线性状态机（原 in_code_fence 每行回溯 0..i = O(n²)，满库 71s → 秒级）
+# F4: 剥行内代码（与 libmeta/graph 口径对齐；行内示例里的占位词/TBD 不算草稿）
+# F8: 剪枝 .trash（与 libmeta/graph 口径对齐）
 per_file=collections.Counter(); samples=collections.defaultdict(list)
 for base,dirs,files in os.walk(ROOT):
-    if ".git" in dirs: dirs.remove(".git")
-    if ".obsidian" in dirs: dirs.remove(".obsidian")
+    dirs[:] = [d for d in dirs if d not in (".git", ".obsidian", ".trash")]
     for f in files:
         if not f.endswith(".md") or f=="libmeta.json": continue
         p=os.path.join(base,f); rel=os.path.relpath(p,ROOT)
         layer=layer_of(rel)
-        lines=open(p,encoding="utf-8").read().splitlines()
-        for i,line in enumerate(lines):
-            if in_code_fence(lines,i): continue
+        in_fence=False
+        for i,line in enumerate(open(p,encoding="utf-8").read().splitlines()):
+            if line.lstrip().startswith("```"):
+                in_fence=not in_fence
+                continue
+            if in_fence: continue
+            line=re.sub(r"`[^`]*`","",line)
             for cls,pats in MARKERS.items():
                 for pat in pats:
                     if re.search(pat,line):
