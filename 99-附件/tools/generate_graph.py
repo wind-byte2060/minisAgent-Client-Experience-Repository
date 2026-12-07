@@ -40,16 +40,18 @@ def layer_of(rel):
         return 'templates'
     return '_root'
 
-# 1. 名字表（与断链检查同一规则：排除 .obsidian/.git/.trash）
+# 1. 名字表（与 libmeta/断链检查同一规则：排除 .obsidian/.git/.trash + 99-附件第三方快照）
+#    99-附件 为第三方快照（维护纪律 §7.3：只被引用、不进策展图），其内部双链不参与断链判定
 notes, md_files = set(), []
 for d, dirs, fs in os.walk(VAULT):
-    dirs[:] = [x for x in dirs if x not in ('.obsidian', '.git', '.trash')]
+    dirs[:] = [x for x in dirs if x not in ('.obsidian', '.git', '.trash', '99-附件')]
     for f in fs:
         if f.endswith('.md'):
             md_files.append(os.path.relpath(os.path.join(d, f), VAULT))
             notes.add(f[:-3])
 
-# 2. 解析双链（围栏感知；\[\[ 内 \ 是 Obsidian 转义，取 / 后 basename）
+# 2. 解析双链（围栏感知 + 行内代码剥除 + 99-附件豁免，与 libmeta 断链口径对齐，§5/§7.3）
+#    行内代码（`...`）里的 [[ 是示例非真实链接，须先剥除（同 libmeta re.sub 判例）
 links, broken = set(), set()
 for p in md_files:
     src = os.path.basename(p)[:-3]
@@ -61,6 +63,7 @@ for p in md_files:
                 continue
             if in_fence:
                 continue
+            line = re.sub(r"`[^`]*`", "", line)  # 剥除行内代码，与 libmeta 同规则
             for m in re.finditer(r'\[\[([^\]|#]+)', line):
                 tgt = m.group(1).replace('\\', '').split('|')[0].split('/')[-1].strip()
                 if not tgt or tgt.startswith('http'):
