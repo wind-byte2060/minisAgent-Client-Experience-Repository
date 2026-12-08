@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 执行
-updated: 2026-12-07
+updated: 2026-12-08
 sources: LMA 本地恶意软件逆向研究Agent构建与实现指南.pdf（下游实施文档）、Windows 11 本地恶意软件分析大模型部署指南.pdf（V2.0 上游部署文档）、Colibri 本地模型服务.docx（LMA↔Colibri 连接方式）、LMA 逆向工程工作流联网核查与缺口审计.docx（2026-11-27，六缺口+P0/P1/P2+四阶段顺序）、FIELD_RUN_AUDIT_2026-11-27.docx（现场运行审计与修复）、LMA lma_run 更新后端到端样本测试日志（本地附件 2026-12-07，vc 实跑日志，引擎口径）
 status: active
 tags: [project, local-llm, malware, agent]
@@ -96,6 +96,14 @@ LMA 3.90.0 工作流核心 + 系统分析工具链在本沙箱实装（`/var/min
 - **已装**：lma-workflow 3.90.0 / floss 3.2.0 / capa 10.0.0 / volatility3 2.28.2（入口 `vol`/`volshell`）/ yara 4.5.2 / radare2 5.9.8；系统侧补 `gcc/g++/make/musl-dev/binutils`（编译器族）+ `python3-dev`（Python 开发头文件，正确包名，`py3-dev` 不存在）。
 - **踩坑（→ [[02-通用方法论/失败诊断与根因定位纪律|失败诊断与根因定位纪律]] 规则 6/7，[[06-案例沉淀/Agent教训/本地C扩展装不上误判环境不行未读编译错误逐项补缺失件|本地 C 扩展安装 lesson]]）**：① `python-flirt`/`binary2strings` 需本地 C 编译，缺编译器族 + 缺 `Python.h`（开发头文件），笼统判「环境编不了」反复复发——读具体编译错误逐项补缺失件才通；② 多个含 C 编译的包同批并发编译触发沙箱 OOM/proot SIGKILL（exit 130），单轮被打断全批作废——改**先基件（python-flirt）后上层、逐个串行 + 后台 nohup + 轮询**；③ 代理 MITM 瞬时抖动报 `ProxyError` 假「网络装不了」，换直连假设重诊即过；④ trash 闸门冒出「894/8 items moved」提示，核对=只截 pip 清理的旧版 `dist-info` RECORD 元数据，非本体丢失（判据=`lma-workflow --version` 仍在 + 逐包 `--version`）。
 - **已知缺口（不阻塞 LMA 核心，缺则任务自动降级 `unavailable`）**：binwalk（镜像仅 2.1.0 残缺已卸、官方 PyPI 3.x 不可达）、rizin/diec/ghidra/java 未装。
+
+## 本地工具链安装·12-08 长编译交接段（rizin/diec，Alpine/PRoot aarch64，跨会话中断挂点）
+12-07~12-08 rizin 源码编译三轮中断（CMake→Meson 配方过期 / 源码树损坏误判重拉 / ninja 状态文件损坏 + proot SIGKILL），`rz` 未产出；diec（Detect It Easy CLI）定位闭环但未编译。教训回血 [[02-通用方法论/失败诊断与根因定位纪律|失败诊断与根因定位纪律]] 规则 8-12 + 案例 [[06-案例沉淀/Agent教训/长编译跨会话中断无断点交接致重拉重编译循环|长编译跨会话 lesson]]。**五件交接（下一会话最小可复跑）**：
+- ① 落点：rizin 源码 `/tmp/rizin`（v0.9.1 完整 clone，meson setup 完成，build dir 343M，对象编至 ~211/2526；`.ninja_log/.ninja_log2/.ninja_deps` 已清）；diec 源码 `/tmp/die_sourcecode_4.0.0`（官方 release 源码包 46M 解压，未 build）。
+- ② 已做：`linux-headers`（asm/ptrace.h）/meson/ninja/cmake/gmp-dev 已装；Qt5 计划 `apk add qt5-qtbase qt5-qtbase-dev qt5-qtscript qt5-qtscript-dev qt5-qtsvg qt5-qtsvg-dev`（APKBUILD 列的 `qt5-qtprintsupport-dev` 仓内无此包名，最小集以 CMake `find_package` REQUIRED COMPONENTS 实测为准）。
+- ③ 需清理：`/tmp/rz*.log`、`/var/minis/workspace/rizin-build*.sh` 旧配方脚本（CMake 版勿再用）。
+- ④ 续跑命令：`cd /tmp/rizin/build && ninja -j1`（先小规模试探沙箱存活窗口，稳住再 `-j2`）→ 成则 `meson install -C build`；diec：`cd /tmp/die_sourcecode_4.0.0 && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 --target diec && cmake --install build --target diec`（只编 diec target，不编 GUI）。
+- ⑤ 挂点：rizin 增量编译 211/2526；diec 零起步。两工具官方发行件均无 musl 通用包（DIE 全 glibc distro 包，rizin 预编译资产 404 系资产名猜错，需查 release 资产列表）。
 - **判例**：C 扩展在本 Alpine 沙箱可编译（非「编不了」），前置条件=编译器族 + 语言开发头文件 + 构建工具三族齐备；pip 装 C 扩展被 trash 闸门捕获的 RECORD 是清理旧元数据，无害可恢复。
 
 ## 状态与下一步
