@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 决策
-updated: 2026-11-26
+updated: 2026-12-08
 sources: BYOVD技术与防护体系调研报告_完整版.pdf（2026-10-29 正式研究稿，十三章，撰写人=用户，A/B/C 三级证据标注）
 status: active
 tags: [project, security, byovd, kernel-driver]
@@ -45,6 +45,12 @@ Windows 内核驱动滥用（BYOVD）攻击机理与防护体系的正式研究�
 - NDSS 2026 虚拟化 BYOVD 追踪：8,779 样本 / 773 去重驱动 / 48 可疑驱动 / 7 披露未知漏洞驱动，**其中仅 1 个取得 CVE**（probmon.sys CVE-2024-26506）。「发现可疑行为」到「取得 CVE」巨大衰减，不可互为代理指标；恶意样本库评估 BYOVD 检测会稀释真实指标。
 - SysDiver（ASIA CCS '26）：到达定义分析替代符号执行，规避路径爆炸与条件敏感分支，使「只对高不确定性样本做深度分析」的分层设计适用空间更宽。
 - 符号执行定位（B 级）：适合分析高风险未知驱动、生成漏洞证据，**不适合作为所有终端驱动的同步扫描路径**。
+
+## 12-08 字段实例：假 Sunia SPB 驱动壳（BYOVD 家族新实例，厂商 .cat 借用）
+- 样本 `Ton-16Y5017FW9QY7TH0.exe`（sha256 `ded65c31`，981 KB，静态 RE，详细报告在 minis 客户端 workspace `ton-exe/RE-report.md`，本仓只记结论层）：三层架构 = Inno 5.5.7 安装器（伪装 "Sunia SPB Peripheral (T-Con) Color Management Package 1.4.9.3"）→ `Setup.cmd`（UAC 提权 + `pnputil -i -a` 挂假 PnP 节点 `ACPI\LTCN0001/0002`，容忍 errorlevel 0/259/3010）→ `TcnPeripheral64.sys`（PE32+ x64 WDF，`ServiceType=1`，WHQL 真签：`Microsoft HCP` ← `Third Party Component CA 2012` 完整链）。
+- **家族判定**：`\Device\RESOURCE_HUB\` DIS 事件同步 + `\Device\PhysicalMemory` + `HalTranslateBusAddress` + 跨进程 `ZwOpenSection`/`ZwMapViewOfSection` + 用户态符号链接 `\DosDevices\SPBTESTTOOL` = 完全吻合 wilos/relayquartz/winfellow 家族结构，**BYOVD 家族新实例非新家族**；新特征 = **借合法 Sunia 厂商 .cat 签名强装假驱动（shadow driver / sign-a-bus 手法）**，对应威胁十类分类中「签名证书滥用 + 驱动身份冒用」交叠面。
+- **全谱结论**（外层 exe + .sys，ASCII+UTF-16LE 双层）：0 真实外网端点、0 裸 IP、0 网络关键词 —— 纯本地内核载荷，威胁内核化（靠签名 + 假驱动壳绕过 blocklist，不靠外传），反沙箱面 = WHQL 签名 + 0 C2 + 合法厂商色彩管理驱动名义。
+- **未闭环**：.sys 13K .text 未反汇编（DIS ioctl 编号 / 跨进程映射目标白名单未坐实）；Sunia .cat 是否已被 MS HCP 撤签 / 进 blocklist 未联网核；Inno Pascal 段 `code$GetExtractPath` 未反编译。
 
 ## 承诺边界（第十二章——本档案的行为纪律）
 八类**不应写入产品承诺**的表述：「无需列表即可识别所有漏洞驱动」「开启 HVCI 就完全解决 BYOVD」「所有危险驱动加载前可拦截」「策略已部署=目标已停止」「有有效签名=安全」「删除文件=风险消除」「检测到敏感 API=确认漏洞」「论文指标=本产品检测率」。
