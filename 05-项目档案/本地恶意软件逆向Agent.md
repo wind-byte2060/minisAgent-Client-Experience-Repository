@@ -99,7 +99,7 @@ LMA 3.90.0 工作流核心 + 系统分析工具链在本沙箱实装（`/var/min
 
 ## 本地工具链安装·12-08 长编译交接段（rizin/diec，Alpine/PRoot aarch64，跨会话中断挂点）
 12-07~12-08 rizin 源码编译三轮中断（CMake→Meson 配方过期 / 源码树损坏误判重拉 / ninja 状态文件损坏 + proot SIGKILL），`rz` 未产出；diec（Detect It Easy CLI）定位闭环但未编译。教训回血 [[02-通用方法论/失败诊断与根因定位纪律|失败诊断与根因定位纪律]] 规则 8-12 + 案例 [[06-案例沉淀/Agent教训/长编译跨会话中断无断点交接致重拉重编译循环|长编译跨会话 lesson]]。**五件交接（下一会话最小可复跑）**：
-- ① 落点：rizin 源码 `/tmp/rizin`（v0.9.1 完整 clone，meson setup 完成，build dir 343M，对象编至 ~211/2526；`.ninja_log/.ninja_log2/.ninja_deps` 已清）；diec 源码 `/tmp/die_sourcecode_4.0.0`（官方 release 源码包 46M 解压，未 build）。
+- ① 落点：**本轮会话末（12-08 09:07）已全清垃圾**（rizin 343M + die 源码 258M + tgz 46M + 3 log + 2 旧配方脚本 = 648M），续跑时按 ④ 首动作重拉（rizin 走 `git clone --depth 1 -b v0.9.1` + `mkdir -p .git/refs/{heads,tags}` 补目录 + `meson setup`；diec 走 `curl -sLO` DIE-engine release `die_sourcecode_4.0.0.tar.gz` + `tar xzf`），增量对象不复用。
 - ② 已做：`linux-headers`（asm/ptrace.h）/meson/ninja/cmake/gmp-dev 已装；Qt5 计划 `apk add qt5-qtbase qt5-qtbase-dev qt5-qtscript qt5-qtscript-dev qt5-qtsvg qt5-qtsvg-dev`（APKBUILD 列的 `qt5-qtprintsupport-dev` 仓内无此包名，最小集以 CMake `find_package` REQUIRED COMPONENTS 实测为准）。
 - ③ 需清理：`/tmp/rz*.log`、`/var/minis/workspace/rizin-build*.sh` 旧配方脚本（CMake 版勿再用）。
 - ④ 续跑命令：`cd /tmp/rizin/build && ninja -j1`（先小规模试探沙箱存活窗口，稳住再 `-j2`）→ 成则 `meson install -C build`；diec：`cd /tmp/die_sourcecode_4.0.0 && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 --target diec && cmake --install build --target diec`（只编 diec target，不编 GUI）。
