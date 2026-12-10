@@ -2,8 +2,8 @@
 type: domain-rule
 scope: 本地 LLM 工作站部署工程（量化格式 + 推理引擎 + guardrails 三层选型）
 triggers: 本地大模型工作站量化选型、端侧推理引擎选择、guardrails/护栏接入、GGUF vs 其他量化格式决策
-sources: ggml-org/llama.cpp（官方/上游仓，README 200）；vLLM 官方量化文档（docs.vllm.ai，官方）；NVIDIA/NeMo-Guardrails（官方，原 leondz/guardrails 已 404 迁至 NVIDIA 名下）；2026-12-05 抓取核验
-updated: 2026-12-05
+sources: ggml-org/llama.cpp（官方/上游仓，README 200）；vLLM 官方量化文档（docs.vllm.ai，官方）；NVIDIA/NeMo-Guardrails（官方，原 leondz/guardrails 已 404 迁至 NVIDIA 名下）；2026-12-05 抓取核验；12-09 领域实例挂前置审计步指针（[[02-通用方法论/运行环境自测纪律|运行环境自测纪律]]，02 层 12-09 新建，指针指向 02 不复制其内容）
+updated: 2026-12-09
 status: active
 tags: [domain, llm, deployment, quantization, local]
 ---
@@ -35,6 +35,7 @@ tags: [domain, llm, deployment, quantization, local]
 
 ## 领域实例（可替换，不作永久假设）
 - 本地工作站（05 档案）：Win11 + Colibri，量化面用 llama.cpp GGUF 档位、推理面视 GPU 走 vLLM、护栏面接 NeMo-Guardrails。
+- **前置审计步（12-09 挂）**：选型前先按 [[02-通用方法论/运行环境自测纪律|运行环境自测纪律]] 跑目标执行面自测（零 capabilities / seccomp 封锁 / /proc 禁读是部署决策跑偏首要原因，先审计再选模型/工具链；提示词模板见 06《运行环境自测提示词模板化与双通道证据落库》）。
 - 端侧受限：纯 CPU / 内存受限 → llama.cpp 端侧部署，量化档位按内存现查。
 
 ## 边界
