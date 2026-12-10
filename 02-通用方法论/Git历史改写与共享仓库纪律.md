@@ -1,8 +1,8 @@
 ---
 type: methodology
 domain: 领域无关
-sources: AI经验沉淀库 Git 备份/同步/改写实操沉淀（2026-11-27 00-首页 + 05 项目档案；回血提炼；11-29 强推覆盖用户 PR 事故回血：规则 7 操作化为硬闸门 + 新增规则 8）
-updated: 2026-12-05
+sources: AI经验沉淀库 Git 备份/同步/改写实操沉淀（2026-11-27 00-首页 + 05 项目档案；回血提炼；11-29 强推覆盖用户 PR 事故回血：规则 7 操作化为硬闸门 + 新增规则 8；12-10 警务域落库批回血：规则 10 默认分支探测）
+updated: 2026-12-10
 status: active
 tags: [methodology, git, ops, version-control]
 ---
@@ -35,6 +35,8 @@ tags: [methodology, git, ops, version-control]
 8. **双通道核对与 API 误报复核**：操作完成度按层裁决——commit 级 = REST API hash 核对；分支级 = git 协议（`ls-remote`、`push --delete`，权威、无缓存）。两通道结论矛盾时以 git 协议重查裁决，不猜。破坏性 API 调用返回 404/错误 ≠"操作失败"：分支名含 `/` 会触发 REST 解析歧义的 404 误报（操作实际可能已成功），且 mutation 后即时 GET 可能读到陈旧数据（缓存）；重试前先独立通道交叉验证，避免重复破坏性操作（11-29 分支删除事件：`DELETE /branches/inbox%2Fagent-drop` 误报 404 + 缓存列表残留，git 协议 `:refs/heads/…` 才是权威）。
 
 9. **不可逆卡点停止前必须 checkpoint 留底（2026-12-05 沉淀批回血）**：会话粒度 ≠ 事务粒度——会话随时被卡点（外部 403/系统挂/用户离开）打断，git 的事务单元是 commit。任务停在不可逆卡点时，停止前过三问：① 已完成产物 commit 了吗？② push 了吗？③ 未完成部分在库里**显式登记**为开放遗留（05 档案 pending 段 / 当日日志 / 一条 `WIP:` commit）了吗？三者缺一即"没收尾"，不得把"卡住了"上报成"做完了"。顺序不可倒：先 commit/push 已完成、再登记遗留、才允许停在卡点——颠倒的顺序依赖设备的偶发保护（Trash/删除闸门）而非纪律。新一轮回接"继续"类任务时，第一个动作 = `git status` + `git log` 对照定位 working tree 里的暗债务（uncommitted 改动是任务未完成的物理证据，且半完成态有独立危害：索引未登记=新内容路由不到、设备噪音不 ignore=污染每次 status、脏表不还原=淹没真改动 diff）。
+
+10. **推前探测默认分支，验收锚默认分支 head（2026-12-10 警务域落库批回血）**：远端分支名是活对象——凭记忆写 `HEAD:master` 推入默认分支为 `main` 的仓，git 协议**静默新建 master 分支**（0 error 0 warning），真正的 main 分毫未动；当轮验收「API 核远端 hash=本地」也通过——但核的正是误建分支的 hash，**验收通道与推送通道锚在同一个错对象上，假验收随之自洽**。判据三件：① 推前探测分支实况（`ls-remote` 全量 refs 或 API `GET /repos/…` 读 `default_branch`，二选一，不抄上轮记忆）；② 推送目标写默认分支名（探测值），裸推 `HEAD` 不带 `:ref` 的默认上游继承同样要先 `git remote show origin` 看 head 指向；③ 验收 hash 必须对**默认分支**的 `GET /repos/…/commits/<default_branch>` 核，误建副分支的 hash 一致不构成闭环（它只能证明「推到了某处」）。判例即 [[06-案例沉淀/Agent教训/推送锚错默认分支验收锚误建分支自洽假闭环|推送锚错默认分支]]（同批 `sed -i` 撞挂载闸门 + 子代理批量抽取挂两例，三教训一并）。
 
 ## 触发
 任何含 force push 的 git 维护操作；test/垃圾 commit 清理；多设备共享 git 仓库的日常运维；误入版本控制的临时文件/凭据清理。
