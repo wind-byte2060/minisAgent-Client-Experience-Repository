@@ -8,11 +8,15 @@
 # Obsidian Git 插件：data.json 含凭据引用/设备相关配置，禁止入库
 .obsidian/plugins/*/data.json
 # 设备相关的 UI 状态，不入库避免多设备互相覆盖
-.obsidian/graph.json
 .obsidian/command-palette.json
 # 设备个性化 UI 状态，不入库（多设备会互相覆盖）
 .obsidian/appearance.json
 .obsidian/backlink.json
+
+# 图谱双旋钮（12-11 判例翻案：hideUnresolved + path:-"99-附件" 过滤器，
+# 系幽灵空壳根治面，必须随 zipball/tar/clone 重建通道自动带回——入库。
+# 代价：图谱视图态（缩放/布局）将跨设备互盖，当前单手机面零风险；
+# 未来加第二台设备且视图态互盖成痛时，再把 .obsidian/graph.json 恢复 ignore。）
 
 # 图谱生成物（可再生）：generate_graph.py 重跑即得，不入库（维护纪律 §7.3 单一真相源，12-01 审计 F-6）
 00-首页/关系图谱.png
