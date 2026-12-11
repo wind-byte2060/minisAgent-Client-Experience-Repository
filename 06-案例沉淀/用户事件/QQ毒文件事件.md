@@ -5,7 +5,7 @@ domain: 移动端安全 / 文件系统
 date: 2026-11-12
 updated: 2026-12-11
 status: active
-sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）；2026-12-11 第三次复验（Shizuku shell uid 2000，按 04 层 SOP 重跑）
+sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）；2026-12-11 第三次复验（Shizuku shell uid 2000，按 04 层 SOP 重跑）；2026-12-11 15:04 重置后治愈验证（路径 A 结案，全设备毒面清零）
 tags: [case, mobile-security, filesystem]
 ---
 ---
@@ -167,6 +167,16 @@ W/System.err: java.lang.IllegalStateException: cache is closed   # DiskLruCache 
 - 毒文档按应用分布（151 项）：HONOR Office 97 / 混元 45 / WPS 4 / QQ邮箱 2 / 清言 1 / QQ 1 / 微信 1
 
 **未变**：存量毒树唯一确定性修复路径仍为 A（恢复出厂）/ B（root rm -rf 全 19 棵毒树）；OTA 仍只防增量（§8.4）。用户 12-11 09:39 已对 deepseek 单独完成卸载重装自愈验证。本次未对其他 19 应用做卸载/重装动作（属用户数据处置，须用户逐应用确认）。
+
+## 12-11 重置后治愈验证（路径 A 结案段）
+
+用户 12-11 选择路径 A（恢复出厂）完成重置并重装 QQ/微信等应用，同晚按 04 SOP 全链路复扫（Shizuku shell uid 2000，boot 时间戳 2026-12-11 15:04 坐实为重置后新状态面）：
+
+- **毒面清零**：`ls -laR /sdcard/Android/data` 全设备面（54 应用目录、15455 条目）+ `/sdcard/Android/media`，`-?????????` 毒条目 **0**、不可达文件 **0**（重置前 12-11 09:55 基线=19 应用 6198 项，微信 5104 占 82%）。
+- **uid 面**：QQ 数据目录持有 uid=u0_a209（自 13:51 新建，Tencent/、cache/ 全可达）、微信=u0_a205（13:45 新建，MicroMsg/ 可达）——与 12-11 09:39 deepseek 自愈判据同型（新 uid + 新树全可达），验证「FBE 重建后毒树不存在」而非「静默跳过」。
+- **症状面**：logcat -t 3000 无存储类 EACCES（唯一 Permission denied=SurfaceFlinger wakeup node，系统正常日志与存储无关）——11-12/11-16/12-11 09:44 三次复现的 `Cache_*.tmp EACCES` 症状不再出现。
+
+**判语**：出口判据（04 SOP）全绿——毒文件 0、目标应用行为恢复（QQ/微信正常可用）、残留审计 0 未检查、修复声明覆盖存量（路径 A=userdata 格式化+FBE 重建，确定性）。**本事件结案**：存量毒树已治愈，无遗留 pending。后续监控面=仅剩增量防护（§8.4 OTA 方向），下机再遇 uid 变更后孤儿数据时按 SOP 全链路重跑即可。
 
 ## 附带观察（噪音级，非主因，REV3 §6）
 beacon SDK 被拒 search /sys/block（HONOR SELinux 收紧）；QZone 服务端空 JSON NPE；腾讯旧资源 404；KernelSU 管理器已装但 su 不可用（模块未加载）。
