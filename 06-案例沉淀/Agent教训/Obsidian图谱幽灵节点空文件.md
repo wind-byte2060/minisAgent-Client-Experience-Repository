@@ -3,7 +3,7 @@ type: case
 kind: lesson
 date: 2026-12-01
 domain: 工具链 / Obsidian 图谱
-updated: 2026-12-03
+updated: 2026-12-11
 tags: [case, obsidian, ghost-node, 99-附件]
 related: "[[维护纪律]] §5 幽灵空文件判例、[[LLM系统提示词外部档案]]"
 sources: "99-附件/源材料快照-2026-12-01-LLM系统提示词（CL4R1T4S + phistory 快照，82 第三方 md）；99-附件/源材料快照-2026-12-01-外部审计结论/外部审计结论-2026-12-01.txt；git log 3a42c05..8ce2464..de80185..ab0eb2c（四轮处置线）"
@@ -52,6 +52,12 @@ status: active
 4. 审计的缺口补判：`path:` 过滤只挡**有实体文件**的节点，挡不住未解析壳——所以 "Existing files only" 是主闸门，graph filter 只是图层辅助，两者缺一不可。
 5. 手机端四步标准作业（§5 判例）：手动删壳 → pull → 图谱设置手动两项 → 重开验收；git pull 不删手机已有壳。
 6. **手机侧验收闭环（同日 13:0x，用户确认，第四轮定版交付销账）**：三信号全中——① 附件节点+关系线消失（含空壳）= graph filter `path:-"99-附件"` + "Existing files only" 生效；② **全文搜索仍在**（99-附件可搜）= 撤 userIgnoreFilters 达成搜索层证据保全；③ **00–06 策展节点仍在** = 图谱主结构零误伤。三者对照边界判定：消失的都在"图谱显示层"（设计目标），数据层（文件/搜索/正文双链）完好——证实未误触发 Excluded files。第四轮在手机上实测闭环。
+
+## 第五轮复发（2026-12-11，重置 + Obsidian 首装后的壳）
+1. 复发背景：12-11 手机恢复出厂，Obsidian 15:41 首装，三仓经 zipball/tar 在设备侧重建；第四轮的两个**手动旋钮**（graph.json `hideUnresolved` + 图谱过滤）未随新 .obsidian 带过来，壳源重新敞开。
+2. 壳面：minis 仓根 `AI经验池/`（仅 Obsidian 自动生成的 .obsidian、零笔记）+ todayAgent 仓根 0 字节 `作者.md`，均未跟踪；三仓 99-附件本体完好无新壳。
+3. 新判例（本轮 vs 一/二轮修复面）：挂载面 `/var/minis/mounts/AI经验沉淀池/` = 手机侧 vault 实体目录，**直写 `.obsidian/graph.json`（hideUnresolved=true + search=`path:-"99-附件"`，三仓）= 直接改设备态文件，无需 pull**。一/二轮「本机修复对手机零生效」修的是沙箱 clone，非手机侧 vault；走挂载面后该约束不复存在。
+4. 用户侧剩：重开图谱按第四轮三信号验收（附件壳消失 / 全文搜索仍在 / 00–06 仍在）。
 
 ## 边界与局限
 - `graph.json` 被 .gitignore **有意**排除（设备个性化，防多设备互覆盖）→「隐藏未解析链接」开关**传不到手机**，手机需手动开一次（图谱设置 → 只存在文件 / Existing files only）；**app.json 配置层已被第四轮撤净**（userIgnoreFilters 判废弃，官方确认其=Excluded files、联动搜索层，且 `**` 语义无官方文档化）——第三轮"根治走 app.json 双过滤字段"判 superseded，根治改走官方文档化旋钮（图谱 existing-files-only + graph filter `path:-"99-附件"`，手机手动设置）。
