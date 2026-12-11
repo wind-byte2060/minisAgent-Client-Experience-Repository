@@ -106,6 +106,68 @@ W/System.err: java.lang.IllegalStateException: cache is closed   # DiskLruCache 
 
 **未变**：存量毒树唯一修复路径仍为 A（恢复出厂）/ B（root rm -rf 三树）；OTA 仍只防增量（§8.4）。本次未做任何处置动作，仅复验留证。
 
+## 12-11 第三次复验（Shizuku 通道，用户报「手机又出问题」→ 按 04 SOP 全链路重跑）
+
+**增量事实面（对照 REV3）**：
+| 项 | 11-16 | 12-11 |
+|---|---|---|
+| QQ uid | 10226 | **10236**（11-23 17:05 卸 QQ 后 20:59 首装→10236；11-30 升 9.3.90） |
+| uid 10200 持有者 | AiSuPass (org.supass.ai_su_pass) | **抖音**（com.ss.android.ugc.aweme，11-23 17:05 首装，41.5.0）——旧编号第三次易主 |
+| 毒树 | u0_a200 / c200 | **原样仍在**：MobileQQ（11-12 18:59）/mini（05-07 16:55）/QQ_Favorite（11-16 13:03）/QQfile_recv（777 未毒） |
+| diskcache_broken_quarantine | 14 个 Cache_* 全 `-?????????` | 14 个照旧全不可达 |
+| QQ_Favorite 2 jpg | stat 失败 | 照旧 stat 失败 |
+| persist.log.tag | E（复验后） | **S + persist.sys.ultra_power=1**（省电策略又静默日志；取证临时 N、结束已恢复 S） |
+| 新 c236 面 | log/wxminiapp | 新增 QQ_Collection（12-07 20:25），c236 正常 |
+
+**症状再复现（12-11 09:44 logcat，Shizuku 采）**：同一文件名第三次撞墙——`MobileQQ/diskcache/Cache_7a321e263da24bce.tmp: open failed: EACCES`（11-12 首证、11-16 复证后第三次），进程 u0_a236。`:mini3` 进程存在、无崩溃。
+
+**判据刷新**：① uid 高水位判据第三次坐实（10221→10226→10236，重装路径第三次排除）；② 负向对照自动更新——现 uid 10200 持有者换为抖音，凭据绑定加密上下文非编号的判例（REV3）跨持有者依然成立；③ 日志级别静默是**可往复**行为（E→S 随省电状态回摆，C6 项再证）。
+
+**未变**：存量毒树唯一修复路径仍为 A（恢复出厂）/ B（root rm -rf 三树）；OTA 仍只防增量（§8.4）。本次未做任何处置动作，仅复验留证。
+
+## 12-11 全设备面增量（用户报「其他 APP 也出现」→ 跨应用全深度扫描）
+
+按 04 SOP 步骤 5（全深度逐目录可达性审计）扩到全设备面。工具：`ls -laR /sdcard/Android/data` 一把梭（5s 完成，78453 行）+ 逐目录 `-?????????` 筛 + 顶层应用聚合 + 抽 3 个不同应用毒文件 stat 复核。
+
+**全设备孤儿面（12-11 Shizuku 实测，非推断）**：
+- 毒条目总数：**6198 个文件 + 14 个 Cache_*.tmp = 6212 项**跨 **19 应用**不可达（additionally deepseek 09:39 用户卸载重装后获得新 uid 10253、毒树随卸载清掉——**不是毒是清了**，使总数=20 应用）。
+- 按应用分布（文件不可达数）：
+
+| 应用 | 数 | 属主/当前 uid | 修复路径 |
+|---|---|---|---|
+| com.tencent.mm（微信） | **5104** | u0_a190 / cur 10190 | 卸载重装或恢复出厂 |
+| com.tencent.mobileqq（QQ） | 606 | u0_a236 / cur 10236 | 卸载重装或恢复出厂 |
+| com.hihonor.hnoffice（HONOR Office） | 100 | u0_a171 / cur 10171 | 卸载重装或恢复出厂 |
+| com.smile.gifmaker（快手） | 95 | u0_a201 / 应用未装 | 系统残留+root 或恢复出厂 |
+| com.kuaishou.nebula（快影） | 50 | u0_a234 / cur 10234 | 卸载重装 |
+| com.tencent.hunyuan.app.chat（混元） | 46 | u0_a252 / cur 10252 | 卸载重装 |
+| com.hihonor.magicvoice | 43 | u0_a51 | 系统 app 卸载重装 |
+| com.tencent.map（高德） | 37 | u0_a208 | 卸载重装 |
+| com.ss.android.ugc.aweme（抖音） | 20 | u0_a200 / cur 10200 | 卸载重装 |
+| com.greenpoint.android.mc10086（移动） | 19 | u0_a202 | 卸载重装 |
+| com.baidu.newapp（百度贴吧） | 18 | u0_a197 | 卸载重装 |
+| com.kugou.android + .lite | 17+12 | u0_a204/232 | 卸载重装 |
+| com.tencent.androidqqmail | 10 | u0_a181 | 卸载重装 |
+| cn.wps.moffice_eng（WPS） | 9 | u0_a194 / cur 10194 | 卸载重装 |
+| com.antgroup.leopard（支付宝） | 6 | u0_a21 | 卸载重装 |
+| com.zhipuai.qingyan（清言） | 3 | u0_a169 / cur 10169 | 卸载重装 |
+| com.hihonor.android.thememanager | 2 | u0_a35 | 系统 app |
+| com.ktllq.play | 1 | u0_a250 | 卸载重装 |
+| com.deepseek.chat | 0（清零） | u0_a253 / cur 10253 | **12-11 09:39 卸载重装后毒树随系统卸载清掉，新 uid 10253 干净重建** |
+
+**判例刷新（新增）**：
+1. **全设备面毒条目 ≠ 仅 QQ 毒树**：QQ 毒树（606 项）是全设备 6198 项里只占 9.8%；大头是微信 5104 项（82%）。REV3 的「C 厂商问题清单 + D OTA 缓解方向」在本机已扩到 19 应用面。
+2. **deepseek 是本次唯一一次「卸载重装自愈」活证**：毒树随系统卸载（PackageManagerService 删除 /sdcard/Android/data/<pkg>/）清除，新 uid 拿新 category 重建干净树。判据=深属主从旧 uid 变成新 uid + 文件 stat 正常。**但仅在卸载时刻文件可达（FBE 密钥未销毁）时才能清掉**——如 FBE 密钥已销毁则卸载时毒文件静默跳过（C4），毒树仍在，装回来旧 uid 仍是毒属主。
+3. **卸载重装不能普救 19 应用**：对属主 u0_a200 的 QQ 毒树，QQ 当前 uid=10236，重装（新 uid 10237）无法访问 10200 密钥下的毒文件——卸载时 C4 静默跳过，毒树跨 uid 迭代累积。必须走 root 或恢复出厂。
+4. **混合态文件 = 用户真实文档损失风险面**：com.hihonor.hnoffice/files/backups 的 100 项毒文件里包含用户 PRD/报告/法律文书 docx·pdf·txt，FBE 密钥已销毁状态下**内容不可恢复（只有 root + dm-crypt 密钥层手工介入才可能，实践不可行）**。抢救原则=装前/升级前确认 HONOR 云备份已同步。
+5. **全深度扫描方法（04 SOP 步骤 5 升级）**：全设备面不要用 7909 目录逐个 while-read 循环（client 10+min 超时挂掉），改 `ls -laR /sdcard/Android/data` 一次 5s 完成（78453 行）+ 顶层应用聚合 + 抽样 3 应用 stat 复核，效率面 20×。
+
+**抢救产物（本次 12-11 生成，`/sdcard/Download/rescue_20261211/`）**：
+- `rescue_docs_20261211.tar.gz`（12M）：102 个可达真实文档（按应用分 7 目录）+ `REACHABLE_docs.txt` 清单 + `unreachable_docs.txt`（151 项毒文档，含 97 项 HONOR Office 用户 PRD/报告）+ `unreachable_6198.txt`（全量毒清单）
+- 毒文档按应用分布（151 项）：HONOR Office 97 / 混元 45 / WPS 4 / QQ邮箱 2 / 清言 1 / QQ 1 / 微信 1
+
+**未变**：存量毒树唯一确定性修复路径仍为 A（恢复出厂）/ B（root rm -rf 全 19 棵毒树）；OTA 仍只防增量（§8.4）。用户 12-11 09:39 已对 deepseek 单独完成卸载重装自愈验证。本次未对其他 19 应用做卸载/重装动作（属用户数据处置，须用户逐应用确认）。
+
 ## 附带观察（噪音级，非主因，REV3 §6）
 beacon SDK 被拒 search /sys/block（HONOR SELinux 收紧）；QZone 服务端空 JSON NPE；腾讯旧资源 404；KernelSU 管理器已装但 su 不可用（模块未加载）。
 
