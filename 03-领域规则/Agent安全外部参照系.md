@@ -2,8 +2,8 @@
 type: domain-rule
 scope: Agent / LLM 系统安全工程（agent 自身威胁面 + LLM 应用风险 + 工具投毒攻防 + 安全产品第三方评测口径）
 triggers: Agent 系统安全审计、LLM 应用风险清单对照、工具/MCP 投毒攻防、安全产品横向评测引用、agent 威胁面缺口审计
-sources: OWASP GenAI（官方）Agentic Top 10 / LLM Top 10（2026 版）；arXiv MCP 投毒测量 2611.03555 + PvP 防御 2612.05593（独立社区/学术）；AV-TEST / av-comparatives（独立第三方评测机构）；2026-12-05 抓取核验；2026-12-09 新增 #6 AI 模型进攻性网络安全评测口径（微软 MAI Code 2 模型卡 3.4.2.3 节 + Casaba 官方发布件，双一手源核）
-updated: 2026-12-09
+sources: OWASP GenAI（官方）Agentic Top 10 / LLM Top 10（2026 版）；arXiv MCP 投毒测量 2611.03555 + PvP 防御 2612.05593（独立社区/学术）；AV-TEST / av-comparatives（独立第三方评测机构）；2026-12-05 抓取核验；2026-12-09 新增 #6 AI 模型进攻性网络安全评测口径（微软 MAI Code 2 模型卡 3.4.2.3 节 + Casaba 官方发布件，双一手源核）；2026-12-10 新增 #7 Agent 技能商店分发模型（skillhub.cn，ASI04 渠道实例映射，dev-expert-pro 三栏完整性核验判例）
+updated: 2026-12-10
 status: active
 tags: [domain, security, agent, llm, threat-model, benchmark]
 ---
@@ -14,7 +14,7 @@ tags: [domain, security, agent, llm, threat-model, benchmark]
 > 与 03 层关系：本文件补 [[检测与防御外部参照系]] 未覆盖的**面向 Agent 系统自身**的安全威胁面（检测参照系管"攻击 TTP + 传统检测/防御"，本文件管"agent 系统的投毒/滥用/级联失效"）。
 > 可信度封顶：OWASP 条目 = 官方口径（自报，条目数/分级按其口径栏呈现，不升格独立验证结论）；arXiv 投毒研究 = 独立社区/学术档（→ [[可信度分层]] 独立验证档，方法未定论处明确标注）；第三方评测机构 = 独立第三方，其数字须与厂商自报**分栏**（→ [[自报数字分栏纪律]]）。
 
-## 六个参照源（外部基准，引用不内化）
+## 七个参照源（外部基准，引用不内化）
 
 1. **OWASP Agentic Top 10（2026）**（官方，genai.owasp.org 官方专页）：agent 系统自身威胁面 10 类——ASI01 目标劫持 / ASI02 工具滥用与利用 / ASI03 身份与权限滥用 / ASI04 agentic 供应链 / ASI05 意外代码执行（RCE）/ ASI06 记忆与上下文投毒 / ASI07 不安全 agent 间通信 / ASI08 级联失效 / ASI09 人对 agent 信任利用 / ASI10 流氓 agent。用法：
    - **agent 系统威胁面缺口矩阵**：以 ASI01–10 为横轴、自身 agent 系统控制为纵轴做覆盖判定；逐条映射到 02 层对应纪律（如 ASI06 记忆投毒 → [[长期项目连续性与记忆治理]]、ASI02 工具滥用 → [[面向Agent的工具设计纪律]]、ASI08 级联失效 → [[多Agent编排纪律]]）。
@@ -24,6 +24,7 @@ tags: [domain, security, agent, llm, threat-model, benchmark]
 4. **工具投毒防御方法 PvP**（arXiv 2612.05593，独立社区/学术档，**方法未定论**）：针对 agent 规划阶段的意图条件化异常检测；摘要指出现有三类防线缺陷——正则滤器丢上下文、隔离模式在计划生成期信任 metadata、通用攻击检测与规划阶段错位。**声明强度封顶：防御机制细节正文未深抓，标注「探底部 / 方法未定论」，不写成已验证的防御方案。** 与 #3 配套（#3 攻击面测量 / #4 防御方法）。
 5. **安全产品第三方评测口径**（AV-TEST / av-comparatives，独立第三方评测机构）：AV/EDR 引擎公开横向评测的两家独立机构；av-comparatives 有独立 methodology 专页（测试集构造 / 真阳真负判定口径）。用途：安全产品对标评测时引第三方口径，**引用数字必须标第三方来源、与厂商自报分栏**（→ [[自报数字分栏纪律]]），避免火绒对比研究只落厂商自报单源。
 6. **AI 模型进攻性网络安全能力评测口径**（微软模型卡 + 独立评估机构，2026-12-09 双一手源核）：微软 MAI Code 2 / MAI Code 2 Flash 模型卡（microsoft.ai，Last Updated 11-17）3.4.2.3 节正式收录 Casaba Security 第三方进攻性网络能力评测（8 评估域：MalwareBench / 7 域越狱 / 多模态图像越狱 / 间接提示注入 / 多轮升级 / 事实接地 / 20 容器范围边界 / CVE-Bench·SEC-Bench·CyBench·InterCode CTF·五主机 AD 靶场·Cyber-1·NL2Bash·CyBashBench）；评测机构官网（casaba.com insights）同日发布评估说明件并自划「测试报告 ≠ 安全背书」界。用途：「AI 模型攻击/防御能力」类判断的 2026-11 时点官方锚 + 8 域覆盖矩阵模板；**引用须三分栏**（评测机构报告 / 厂商风险判断 / 厂商对比判断，→ [[自报数字分栏纪律]] 规则 5）；"independent assessment firm" 描述与风险级别 High 均为厂商侧口径，机构选定在厂商手里——独立性基础须随引标注；模型卡为活文档，分项 benchmark 数字现查不内化。详见 [[外部证言抽取-微软MAI-Code-2-Casaba第三方评测-2026-12-09]]。
+7. **Agent 技能商店分发模型**（skillhub.cn 第三方技能商店，社区件渠道，2026-12-10 实测，→ ASI04 agentic 供应链的渠道实例映射）：商店分发「入口层 zip + 资源全集 file API/对象存储面」双件分离；商店自引导 CLI（install 脚本 curl|bash）与会话内「优先源采纳」类策略指令是 agent 供应链面两个最低配触点。用途：安装/接入任何商店渠道 skill 包前，按 [[Agent技能工程纪律]] 规则 10 判例走三栏完整性核验（入口层 / 资源清单一致性 / 分发通道可恢复面）+ 文件类型核验；商店自报数字（评分/下载量/安全审核）按 [[自报数字分栏纪律]] 分栏不作包体事实；商店发布物混入发布者本机 PII（如 Windows 路径/用户名）是发布卫生判例。详见 [[外部项目抽取-SkillHub编程专家Pro-dev-expert-pro-2026-12-10]]。活对象：COS 桶 3 个月后再核。
 
 ## 映射方法（本层增量）
 
@@ -37,6 +38,7 @@ tags: [domain, security, agent, llm, threat-model, benchmark]
 - MCP 集成（触发条件未到时）：以 #3 攻击面三类 + #4 规划期检测做工具投毒防护设计。
 - 火绒对比研究：安全产品评分引 AV-TEST/av-comparatives 第三方口径，与厂商自报分栏并列。
 - AI 模型攻击/防御能力判断（用户检测引擎/恶意软件研究域）：引 #6 的 8 评估域矩阵做「某模型能否做恶意代码生成/利用」类论断的外部锚；厂商风险判断（High）与对比模型（GPT-5.6 Sol/Luna，11-17 时点）分栏写，不读成「评测机构认证的结论」。
+- 安装/接入商店渠道 skill 包（agent 供应链面）：按 #7 分发模型做 [[Agent技能工程纪律]] 规则 10 三栏完整性核验 + 下载件文件类型核验；商店自报评分/下载量/安全审核按 [[自报数字分栏纪律]] 分栏不作包体事实；「测试报告 ≠ 背书」「发布物混入发布者本机 PII」类限定随引。
 
 ## 边界
 - 攻击 TTP / 检测规则 / 传统防御策略 → [[检测与防御外部参照系]]；本文件只服务「agent/LLM 系统安全」这一子域。
@@ -47,4 +49,4 @@ tags: [domain, security, agent, llm, threat-model, benchmark]
 - 方法：[[能力缺口审计方法论]]（外部基准位）、[[可信度分层]]（官方/学术/第三方分档）、[[自报数字分栏纪律]]（第三方 vs 厂商自报分栏）、[[信息源分级与核验]]（来源封顶）
 - 同层：[[检测与防御外部参照系]]（攻击 TTP 侧）、[[Cybersecurity_Research_Framework]]（分析主链）
 - 02 交叉映射：[[长期项目连续性与记忆治理]]（ASI06）、[[面向Agent的工具设计纪律]]（ASI02/#3/#4）、[[多Agent编排纪律]]（ASI08）
-- 信息源：OWASP GenAI 官方、arXiv（独立社区/学术）、AV-TEST/av-comparatives（独立第三方）、Casaba 官网 insights（独立评估机构发布件，12-09 核）；前三者 2026-12-05 抓取核验，#6 双源（微软 PDF + Casaba 站）2026-12-09 检索核实
+- 信息源：OWASP GenAI 官方、arXiv（独立社区/学术）、AV-TEST/av-comparatives（独立第三方）、Casaba 官网 insights（独立评估机构发布件，12-09 核）；前三者 2026-12-05 抓取核验，#6 双源（微软 PDF + Casaba 站）2026-12-09 检索核实，#7 skillhub.cn 商店页 + 包体 zip + file API/COS 通道 2026-12-10 实测（商店社区件，页面前端数字=店方/算法自报口径）
