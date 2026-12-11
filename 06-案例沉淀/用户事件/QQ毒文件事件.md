@@ -3,9 +3,9 @@ type: case
 kind: incident
 domain: 移动端安全 / 文件系统
 date: 2026-11-12
-updated: 2026-12-03
+updated: 2026-12-11
 status: active
-sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）
+sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）；2026-12-11 第三次复验（Shizuku shell uid 2000，按 04 层 SOP 重跑）
 tags: [case, mobile-security, filesystem]
 ---
 ---
@@ -86,6 +86,25 @@ W/System.err: java.lang.IllegalStateException: cache is closed   # DiskLruCache 
 - **C 厂商侧问题清单**（REV3 §8.3，C1-C6）：uid 变更后外部存储强制清理策略、SELinux category 迁移、uid 回收（最低可用位）、删除失败用户提示、FUSE/ext4 同步、日志级别静默与省电联动。
 - **D 厂商侧 OTA 缓解方向**（REV3 §8.4，D1-D5）：最现实组合 = D1 卸载强制清理 + D3 系统级残留清理入口 + D5 pm clear 后残留检测提示——三者均可 OTA 推送，但**仅防增量**，当前毒树仍需 A/B。
 - 用户本地文件已保全：`/sdcard/Download/QQfile_recv_backup_20261112/`（3.5K，未毒目录 QQfile_recv 的备份）。
+
+## 12-11 第三次复验（Shizuku 通道，用户报「手机又出问题」→ 按 04 SOP 全链路重跑）
+
+**增量事实面（对照 REV3）**：
+| 项 | 11-16 | 12-11 |
+|---|---|---|
+| QQ uid | 10226 | **10236**（11-23 17:05 卸 QQ 后 20:59 首装→10236；11-30 升 9.3.90） |
+| uid 10200 持有者 | AiSuPass (org.supass.ai_su_pass) | **抖音**（com.ss.android.ugc.aweme，11-23 17:05 首装，41.5.0）——旧编号第三次易主 |
+| 毒树 | u0_a200 / c200 | **原样仍在**：MobileQQ（11-12 18:59）/mini（05-07 16:55）/QQ_Favorite（11-16 13:03）/QQfile_recv（777 未毒） |
+| diskcache_broken_quarantine | 14 个 Cache_* 全 `-?????????` | 14 个照旧全不可达 |
+| QQ_Favorite 2 jpg | stat 失败 | 照旧 stat 失败 |
+| persist.log.tag | E（复验后） | **S + persist.sys.ultra_power=1**（省电策略又静默日志；取证临时 N、结束已恢复 S） |
+| 新 c236 面 | log/wxminiapp | 新增 QQ_Collection（12-07 20:25），c236 正常 |
+
+**症状再复现（12-11 09:44 logcat，Shizuku 采）**：同一文件名第三次撞墙——`MobileQQ/diskcache/Cache_7a321e263da24bce.tmp: open failed: EACCES`（11-12 首证、11-16 复证后第三次），进程 u0_a236。`:mini3` 进程存在、无崩溃。
+
+**判据刷新**：① uid 高水位判据第三次坐实（10221→10226→10236，重装路径第三次排除）；② 负向对照自动更新——现 uid 10200 持有者换为抖音，凭据绑定加密上下文非编号的判例（REV3）跨持有者依然成立；③ 日志级别静默是**可往复**行为（E→S 随省电状态回摆，C6 项再证）。
+
+**未变**：存量毒树唯一修复路径仍为 A（恢复出厂）/ B（root rm -rf 三树）；OTA 仍只防增量（§8.4）。本次未做任何处置动作，仅复验留证。
 
 ## 附带观察（噪音级，非主因，REV3 §6）
 beacon SDK 被拒 search /sys/block（HONOR SELinux 收紧）；QZone 服务端空 JSON NPE；腾讯旧资源 404；KernelSU 管理器已装但 su 不可用（模块未加载）。
