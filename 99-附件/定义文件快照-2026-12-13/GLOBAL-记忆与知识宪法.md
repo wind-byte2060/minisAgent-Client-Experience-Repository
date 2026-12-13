@@ -69,5 +69,6 @@
   - T4 临时（随时可清，不留痕无所谓）：/tmp/*、/root/.npm/_cacache、/root/.cache/pip、/var/cache/apk|fontconfig、/var/minis/browser、/var/minis/offloads（会话级产物）。
   - **用户主动挂载 mounts/ 一律不进本治理范围。**
 - **清理 SOP**：①删前 `apk info -r <pkg>` 看级联面，被拖走的（gcc/binutils 类）须向用户明说再删；②`/etc/apk/world` 的条目=用户安装入口，删版本包前先删 world 条目（虚拟包名如裸 `clang` 会拦级联删除）；③删后验证：核心工具 which + 各跑一条；④收益阈值：省 <50MB 不值得动，单件 >200MB 必评估。
+- **客户端体检（12-13，按需跑）**：`python3 /var/minis/shared/client-audit/audit.py [--fix-safe]`——8 类检查（存储/临时产物/大件/记忆预算与快照/技能/配置/定时任务/会话），分级 ERR·SAFE·REVIEW·INFO；`--fix-safe` 只清三项（browser 缓存、死定时任务、venv 外 .pyc），**不碰 shared/mounts/memory**。判据见同目录 README。铁律：空间充裕（<80%）时清理目标是「残面」不是「腾地方」；配置项只报不改（删 provider 会连带删掉它保存的 key，需用户在 UI 决定）。
 - **判定泛化**：保留=「近期任务核心面 或 重复使用过」；可清=「无用户面 + 一条命令可重装」；禁清=「T0/T1/T2 的传递依赖」（判法：apk 反向依赖链上还有别的保留包）。
 - **12-05 判例**：clang19 组（world 条目 `clang`）级联删 18 包含 gcc14，省 412M（720→308M /usr）；gcc 归 T3；该动作踩过的坑=删包前断言「不影响 gcc」但级联实际带走 gcc —— 删前用 apk 反向依赖实测，不靠推理。
