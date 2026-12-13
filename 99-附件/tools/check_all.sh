@@ -104,7 +104,17 @@ else
   row "libmeta 重建" FAIL "缺 libmeta_build.py"
 fi
 
-# ---- 9. 检索面 build（可降级）----
+# ---- 9. 双链可解析 + YAML 合法（铁律层不变量 2 的执法，取自 libmeta stats）----
+if [ -f "$ROOT/libmeta.json" ]; then
+  STATS=$($PY -c "import json,sys;d=json.load(open(sys.argv[1]));s=d.get('stats',{});print(s.get('broken_links','?'),len(s.get('yaml_error_files') or []))" "$ROOT/libmeta.json" 2>&1)
+  BL=$(echo "$STATS" | cut -d' ' -f1); YE=$(echo "$STATS" | cut -d' ' -f2)
+  if [ "$BL" = "0" ] && [ "$YE" = "0" ]; then row "双链/YAML" PASS "断链 0 / YAML 错 0"
+  else row "双链/YAML" FAIL "断链 $BL / YAML 错 $YE"; fi
+else
+  row "双链/YAML" FAIL "libmeta.json 未生成"
+fi
+
+# ---- 10. 检索面 build（可降级）----
 if [ -f "$TOOLS/kb_index.py" ]; then
   if [ -n "$FAST" ]; then row "检索面" SKIP "--fast"
   else
