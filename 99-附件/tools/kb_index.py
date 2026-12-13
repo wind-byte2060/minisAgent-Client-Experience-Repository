@@ -16,7 +16,9 @@ search: 离线检索（v1 分档判据，判例先测基线 12-13 同型）：
 fail-closed（同 near_dup_scan 判例 12-07 F9）：
   库根不可识别（缺 02-通用方法论）→ exit 2
   db 不存在 → exit 3，提示 build
-  build 自检：中部文件标题词回搜须命中自身 → 失败 exit 4
+  build 自检：中部文件正文自词回搜须过 search 同款门槛（候选+命中计数，不看 top-5 名次）→ 失败 exit 4
+    判例 12-13b：probe 词为高覆盖短词（"13"/"决策" 各 30+ 命中）时 top-5 必被挤掉假红；
+    词元面同步约束：纯数字 token <2 位不入 kwd 索引（候选面灌入）
 
 用法：
   python3 kb_index.py build [库根]
@@ -80,7 +82,7 @@ def build(root):
             text = open(p, encoding="utf-8").read()
         except Exception as e:
             die(f"读文件失败 {rel}: {e}（中止，不留半成品 db）", 2)
-        kws = sorted({m.group(0).lower() for m in RE_WORD.finditer(text)})
+        kws = sorted({m.group(0).lower() for m in RE_WORD.finditer(text) if not (m.group(0).isdigit() and len(m.group(0)) < 2)})
         bis = []
         for seg in RE_CJK.findall(text):
             bis.extend(bigrams(seg))
@@ -95,15 +97,28 @@ def build(root):
     # 取正文前 200 字首 CJK 段 bigram + 首英文词=该文件自词，双门槛下必过。
     mid = files[len(files) // 2]
     mtext = open(os.path.join(root, mid), encoding="utf-8").read()[:200]
-    mkws = sorted({m.group(0).lower() for m in RE_WORD.finditer(mtext)})
+    mkws = sorted({m.group(0).lower() for m in RE_WORD.finditer(mtext)
+                   if not (m.group(0).isdigit() and len(m.group(0)) < 2)})
     mseg = RE_CJK.findall(mtext)
     if not mkws and not mseg:
         die(f"自检异常：{mid} 正文前 200 字无 CJK/ASCII 词，拒绝建索引", 4)
     mruns = [bigrams(mseg[0])] if mseg else []
-    # 门槛：首 CJK 段全部 bigram ≥50% 覆盖（段≥2 bigram 时 ≥ceil(0.5n)）+ 首 ASCII 词 100%
-    hit = ranked_hits(con, mkws[:1], mruns, top=5)
-    if not hit or mid not in hit:
-        die(f"自检失败: 自词回搜未命中 {mid} → FTS 配置异常", 4)
+    # 判据=mid 过与 search 同款门槛（候选∪ 中命中计数达标），不再看 ranked top-5 名次：
+    # 活体判例 12-13b：probe 词常是高覆盖短词（"13""决策" 类各 30+ 命中），top-5 必被挤掉 → 假红
+    tcache = {}
+    for t_ in dict.fromkeys(mkws[:1] + [b for r in mruns for b in r]):
+        tcache[t_] = term_rows(con, t_)
+    rid_mid = con.execute("SELECT id FROM files WHERE path=?", (mid,)).fetchone()[0]
+    ok = rid_mid in (set().union(*tcache.values())) if tcache else False
+    if ok:
+        for r_ in mruns:
+            if sum(1 for b in r_ if rid_mid in tcache[b]) < max(1, math.ceil(0.5 * len(r_))):
+                ok = False
+        kw1 = mkws[0]
+        if rid_mid not in tcache.get(kw1, set()):
+            ok = False
+    if not ok:
+        die(f"自检失败: 自词回搜未达标 {mid} → FTS 配置异常", 4)
     con.close()
     print(f"[kb_index] build ok: {len(files)} files → {dbpath}")
 

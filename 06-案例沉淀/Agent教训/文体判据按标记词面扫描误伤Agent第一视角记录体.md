@@ -3,7 +3,8 @@ type: case
 kind: lesson
 domain: 库治理/门禁判据
 date: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-13
+sources: 2026-12-03 会话现场（02 规则 12 / §5 项 10 上线后首次全库执行 `99-附件/tools/gate_scan.py`，条文层 43 命中逐条人工裁决=0 真草稿）+ 用户 12-03 第二轮裁定「以 Agent 第一视角的不算」+ 四处镜像同步记录；2026-12-13 全库审查补填缺失的 sources 字段（正文 0 改动）
 status: active
 tags: [case, gate-criteria, word-surface-vs-sentence-function, record-voice, statute-layer, self-reference]
 ---

@@ -18,7 +18,7 @@
 | 06-案例沉淀 | 完整案例（模板-案例）；分 `Agent教训/`(kind:lesson 必须回血) 与 `用户事件/`(kind:incident 证据保全) |
 | 99-附件 / templates | 附件与写作模板 |
 
-其他 agent（todayAgent、未来第三个）各自独立仓库同步，不与本仓混仓。
+其他 agent（todayAgent、WorkBuddy）各自独立仓库同步，不与本仓混仓（2026-12-13 现状：三仓各自在 `/var/minis/mounts/` 下直挂，见维护纪律 §9）。
 
 ## 同步链路
 
@@ -60,3 +60,4 @@ GitHub Repository (公开)  ←push→  沙箱 git 仓库（.git）  ←挂载�
 
 - 2026-11-27：仓库初始化（私有），基线 commit `28e2383`（54 文件快照）；2026-11-29 公开化（三重反爬协议见上节）。
 - 同步凭据：使用 fine-grained token（仅授权本仓库 Contents 读写），经一次性 URL 使用、不落 `.git/config`。具体 token 名称与有效期见 `05-项目档案/AI经验沉淀库备份与同步.md`，此处不写死；到期需重新生成。
+- 2026-12-13：全库审查（索引/断链/YAML/近重复/检索层/条文引用逐项复跑）后的修补批；`.obsidian/graph.json` 双旋钮已入库（12-11），视图态改动不入库。
