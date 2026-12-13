@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 探索
-updated: 2026-12-01
+updated: 2026-12-03
 sources: GitHub elder-plinius/CL4R1T4S（head 93a5847，2026-12-01 浅克隆，AGPL-3.0）；phistory.cc（manifest 内嵌 + 1985 版本索引 + 15 agent 最新版全文，2026-12-01 抓取）
 status: active
 tags: [project, llm, agent, system-prompt, external-archive]

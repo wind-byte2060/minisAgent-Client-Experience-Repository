@@ -224,7 +224,10 @@ def index_coverage():
         for p in docs:
             checked += 1
             name = os.path.splitext(os.path.basename(p))[0]
-            if name not in blob:
+            # 边界匹配而非子串包含：否则「Git历史改写」会被已登记的「Git历史改写与共享仓库纪律」假命中
+            # （12-13 审查判例：子串版对前缀同名的漏登记文件静默放行，判据形同虚设）
+            pat = r"(?<![\w\u3400-\u9fff-])" + re.escape(name) + r"(?![\w\u3400-\u9fff-])"
+            if not re.search(pat, blob):
                 missing.append((os.path.relpath(p, ROOT), [os.path.relpath(i, ROOT) for i in idx_files]))
     for top, n in no_idx:
         sys.stderr.write(f"[index-coverage] FAIL-CLOSED: {top} 有 {n} 个 .md 但无索引文件，无法校验覆盖\n")

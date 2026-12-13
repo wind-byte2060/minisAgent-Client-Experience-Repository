@@ -68,11 +68,11 @@ def parse02(text):
         return out
     cur = None
     for line in m.group(1).split("\n"):
-        mm = re.match(r"^(\d+)\.\s+(.*)$", line)
+        mm = re.match(r"^(\d+[a-z]?)\.\s+(.*)$", line)
         if mm:
             if cur:
                 out.append(cur)
-            cur = {"no": int(mm.group(1)), "text": mm.group(2)}
+            cur = {"no": mm.group(1), "text": mm.group(2)}
         elif cur is not None and line.strip() and not re.match(r"^#{1,6}\s", line):
             if len(cur["text"]) < 2000:
                 cur["text"] += " " + line.strip()
@@ -144,7 +144,7 @@ for lk, d in LAYERS.items():
             dup = [k for k, v in seen.items() if v > 1]
             for k in dup:
                 issues.append(("DUP-NO", rel, f"同号条目 {k} 出现 {seen[k]} 次"))
-            nums = [int(x) for x in seen if str(x).isdigit()]
+            nums = [int(str(x)) for x in seen if str(x).isdigit()]  # 子号 2a/3b 不参与取最大
             if nums:
                 maxno_by_file[slug] = max(nums)
 

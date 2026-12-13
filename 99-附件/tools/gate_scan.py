@@ -19,8 +19,8 @@ if not any(os.path.isdir(os.path.join(ROOT, t))
 
 # 标记词表：draft=草稿记号, talk=对话转述体/记录体
 MARKERS = {
-    "draft": [r"\bTBD\b", r"\bTODO\b", "占位", "待补", "临时草稿", "待填", "待定稿", r"XXX", "待填占"],
-    "talk":  [r"用户原话", r"用户的原话", "用户指的是", "用户说", "用户原句", "我接住", "接住并",
+    "draft": [r"\bTBD\b", r"\bTODO\b", "待补", "临时草稿", "待填", "待定稿", r"XXX", "待填占"],
+    "talk":  [r"用户原话", r"用户的原话", "用户指的是", "用户说(?!明)", "用户原句", "我接住", "接住并",
               "定版表述", "一句话：", "我的判断", "我这次", "我判", "我再", "我先", "然后我",
               "我写", "我落", "我改", "我报", "我核", "我验收", "我认了", "接住用户",
               "我顺手", "我踩", "我误", "我漏", "上面那", "上一轮我", "这轮我"],
@@ -52,9 +52,21 @@ for base,dirs,files in os.walk(ROOT):
                 continue
             if in_fence: continue
             line=re.sub(r"`[^`]*`","",line)
+            # 12-13 审查修：判据自指噪声。闸门定义行/清单项会把标记词表本身枚举一遍
+            #（TBD／TODO／待补／临时草稿／一句话：…全在一行），旧口径对定义行逐个命中=精度 0
+            #（实测 50 命中全为定义自指，命中率近 100% 的判据无效，见 假设显式化 规则 5）。
+            # 修法=① 剥引号内 verbatim（「」『』“”""，定义常以引号包裹原话）② 标记词不得紧邻
+            # 枚举分隔符（、／/|），枚举形态不是草稿形态；真实草稿仍是「（待补）」「TODO:」独立出现。
+            line=re.sub(r"[「『“\"][^」』”\"]*[」』”\"]","",line)
+            line=re.sub(r"[（(][^（）()]*[、／/|][^（）()]*[）)]","",line)
+            # 规范性「点名禁止」语境同样不是草稿形态：条文写「不接受 TODO、空函数…」是在立规矩，
+            # 标记词被点名而非残留（12-13 姊妹仓审查：今日头条 01 层交付红线即此形态）
+            forbidden = re.search(r"(不接受|禁止|不得|严禁|不允许)", line) is not None
             for cls,pats in MARKERS.items():
                 for pat in pats:
-                    if re.search(pat,line):
+                    if forbidden and re.search(pat, line):
+                        continue
+                    if re.search(r"(?<![、／/|])" + pat, line):
                         per_file[(rel,layer,cls)]+=1
                         if len(samples[(rel,layer,cls)])<4:
                             samples[(rel,layer,cls)].append(f"  L{i+1}: {line.strip()[:110]}")
