@@ -15,8 +15,13 @@ superseded 存根对豁免；只报告不自动并档。
 --fix-duplinks：仅机械修 BROKEN-DUPLINK（[[X X]]→[[X]]；首词≠别名时→[[X|Y]]，表行内用 \\| 转义
   防断表），0 宽行修改、0 REVIEW-LINK 修改。修完重跑 --index-health 复验。
 
+--index-coverage：索引覆盖校验（§1 条目 6「索引不同步 = 该文件等于不存在」的执法探针，12-13 架构审查批）。
+  逐层（00–06）取该层索引文件，校验层内每个 .md 的笔记名是否在索引里出现：
+  MISSING-INDEX = 文件存在但索引无行（漏登记）；UNREF 提示层内无索引文件时 fail-closed exit 2。
+  存在漏登记即 exit 1（可入 CI 式收尾），全覆盖 exit 0。只报告不自动改（改索引=改路由，人裁）。
+
 fail-closed：库根不可识别（缺条文层目录）即 exit 2，绝不静默假绿（同 gate_scan 判例 12-07 F9）。
-用法：python3 near_dup_scan.py [vault根] [--index-health] [--fix-duplinks]
+用法：python3 near_dup_scan.py [vault根] [--index-health] [--fix-duplinks] [--index-coverage]
 """
 import os, re, sys
 
@@ -24,7 +29,7 @@ argv = sys.argv[1:]
 root_arg = None
 flags = set()
 for a in argv:
-    if a in ("--index-health", "--fix-duplinks"):
+    if a in ("--index-health", "--fix-duplinks", "--index-coverage"):
         flags.add(a)
     else:
         root_arg = a
@@ -185,6 +190,56 @@ def near_dup():
     print(f"suspect pairs: {len(hits)} (02/03/04 共 {len(files)} 件)")
     sys.exit(0)
 
+# ---------- 索引覆盖校验（12-13 架构审查批） ----------
+COVER_LAYERS = ("00-首页", "01-用户画像", "02-通用方法论", "03-领域规则", "04-任务工作流", "05-项目档案", "06-案例沉淀")
+
+def index_coverage():
+    """§1 条目 6 执法：层内每个 .md 必须在层索引里有行。只报告，exit 1 表示有漏登记。"""
+    missing, checked, no_idx = [], 0, []
+    for top in COVER_LAYERS:
+        d = os.path.join(ROOT, top)
+        if not os.path.isdir(d):
+            continue
+        idx_files, docs = [], []
+        for base, _dirs, fs in os.walk(d):
+            for f in fs:
+                if not f.endswith(".md"):
+                    continue
+                p = os.path.join(base, f)
+                if f.endswith("索引.md") or f.lower().endswith("index.md"):
+                    idx_files.append(p)
+                else:
+                    docs.append(p)
+        home = os.path.join(ROOT, "00-首页", "首页.md")
+        if top == "00-首页" and os.path.exists(home):
+            idx_files.append(home)
+        # 无层索引的层（如 01-用户画像 仅 2 件）以 00 首页作总索引，不判 fail-closed
+        if not idx_files and os.path.exists(home):
+            idx_files.append(home)
+        if not idx_files:
+            no_idx.append((top, len(docs)))
+            continue
+        docs = [x for x in docs if x not in idx_files]
+        blob = "\n".join(open(x, encoding="utf-8").read() for x in idx_files)
+        for p in docs:
+            checked += 1
+            name = os.path.splitext(os.path.basename(p))[0]
+            if name not in blob:
+                missing.append((os.path.relpath(p, ROOT), [os.path.relpath(i, ROOT) for i in idx_files]))
+    for top, n in no_idx:
+        sys.stderr.write(f"[index-coverage] FAIL-CLOSED: {top} 有 {n} 个 .md 但无索引文件，无法校验覆盖\n")
+    for rel, idcs in missing:
+        print(f"MISSING-INDEX {rel}  (索引: {', '.join(idcs)})")
+    if missing:
+        print(f"[index-coverage] 漏登记 {len(missing)} / 已校验 {checked} 件 → 索引不同步=文件等于不存在（§1 条目 6）")
+        sys.exit(2 if no_idx else 1)
+    if no_idx:
+        sys.exit(2)
+    print(f"[index-coverage] 全覆盖 {checked} 件，无漏登记（层索引 {len(COVER_LAYERS)} 层）")
+    sys.exit(0)
+
+if "--index-coverage" in flags:
+    index_coverage()
 if "--index-health" in flags or "--fix-duplinks" in flags:
     index_health()
 else:
