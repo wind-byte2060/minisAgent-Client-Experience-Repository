@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 执行
-updated: 2026-12-09
+updated: 2026-12-13
 sources: LMA 本地恶意软件逆向研究Agent构建与实现指南.pdf（下游实施文档）、Windows 11 本地恶意软件分析大模型部署指南.pdf（V2.0 上游部署文档）、Colibri 本地模型服务.docx（LMA↔Colibri 连接方式）、LMA 逆向工程工作流联网核查与缺口审计.docx（2026-11-27，六缺口+P0/P1/P2+四阶段顺序）、FIELD_RUN_AUDIT_2026-11-27.docx（现场运行审计与修复）、LMA lma_run 更新后端到端样本测试日志（本地附件 2026-12-07，vc 实跑日志，引擎口径）
 status: active
 tags: [project, local-llm, malware, agent]
@@ -120,3 +120,5 @@ LMA 3.90.0 工作流核心 + 系统分析工具链在本沙箱实装（`/var/min
 - 逆向域外部参照系：[[03-领域规则/逆向工程与恶意软件分析外部参照系|逆向工程与恶意软件分析外部参照系]]（§3 产物标准导出 STIX/OCSF/MISP 补 P1-4 缺口 + §4 样本/动态 feed Malware Bazaar/ANY.RUN 补动态面取样）
 - 02 层可迁移教训：已回血至 [[自主分析Agent的工程纪律]]（最小闭环、工具白名单注册、证据分级只增不改、熔断、代表样本验收）与 [[能力缺口审计方法论]]（缺口=未闭环、负向覆盖矩阵、黄金语料）
 - 12-06 六包评审会（3.4.0–3.8.3，见上段「专家评审会」）：流程走 [[04-任务工作流/专家评审会任务工作流]]（12-06 新建），收尾开环两坑（交付链接 404 / 决议立项不挂交付物）回血 [[交付验证与真实性纪律]] 规则 13 + [[交付物契约化纪律]] 规则 16，案例见 [[06-案例沉淀/Agent教训/评审会收尾开环交付链接404与决议立项不挂交付物|评审会收尾开环]]；评审实测与 P 清单为 3.8.3 发布门禁依据，修订版路线图同屏挂 /var/minis/workspace/review/（三件交付物清单见案例「证据文件」段）。
+
+〔12-13 外部校准·精度注〕NIST SP 800-83 Rev.1 经实抓核对（`nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-83r1.pdf`，HTTP 200，614,848 B）：标题为 *Guide to Malware Incident **Prevention and Handling for Desktops and Laptops***（Souppaya / Scarfone）。**范围=终端恶意软件事件的预防与处置**，不是分析流水线/平台架构标准。上文以它作「静态优先 + 动态结果接入预留」的对照属**松引用**，引用时应写清是"处置流程视角"的对照，不得表述为该标准要求了这套架构。
