@@ -57,22 +57,25 @@ for i in range(len(items)):
     for j in range(i + 1, len(items)):
         ra, (ta, fa) = items[i]
         rb, (tb, fb) = items[j]
-        why = []
-        # S3 近同名（词根相同且非完全同名——完全同名已被断链/维护纪律管）
-        sa, sb = stem(ta), stem(tb)
-        if sa == sb and ta != tb:
-            why.append(f"S3 近同名: 「{ta}」vs「{tb}」(词根 {sa})")
         # 已并档的存根对（一方 status: superseded）= 有意留底，非拟并档，跳过
         if fa.get("status") == "superseded" or fb.get("status") == "superseded":
             continue
-        # S1 同源（sources 提取同一源件文件名；非捕获组取完整 token）
-        src_a = re.findall(r"[一-鿿A-Za-z0-9_\-]{4,}\.(?:docx|pdf|md|csv|json)", fa.get("sources", ""))
-        src_b = re.findall(r"[一-鿿A-Za-z0-9_\-]{4,}\.(?:docx|pdf|md|csv|json)", fb.get("sources", ""))
-        if src_a and src_b and set(src_a) & set(src_b):
-            why.append(f"S1 同源: {sorted(set(src_a) & set(src_b))}")
-        # S2 同日 + 同词根（S3 已覆盖词根，S2 独立触发=词根不同但同日同主题难判，仅当 sources 同日回血）
-        if fa.get("updated") == fb.get("updated") and fa.get("updated") and sa and sa == sb and ta != tb:
-            why.append(f"S2 同日 {fa.get('updated')}")
+        why = []
+        # 触发判据：只有 S3「词根相同」（X方法 vs X方法论 式近同名）才报 SUSPECT。
+        # S1 同源在批量抽取场景是预期共享（一个源 docx 派生 N 件不同主题纪律），单独触发=假阳，故降为佐证注。
+        sa, sb = stem(ta), stem(tb)
+        s3 = (sa == sb and ta != tb and sa != "")
+        if s3:
+            why.append(f"S3 近同名: 「{ta}」vs「{tb}」(词根 {sa})")
+            # S1 同源佐证（仅当 S3 已触发时附上）
+            src_a = re.findall(r"[一-鿿A-Za-z0-9_\-]{4,}\.(?:docx|pdf|md|csv|json)", fa.get("sources", ""))
+            src_b = re.findall(r"[一-鿿A-Za-z0-9_\-]{4,}\.(?:docx|pdf|md|csv|json)", fb.get("sources", ""))
+            inter = sorted(set(src_a) & set(src_b))
+            if inter:
+                why.append(f"佐证 S1 同源: {inter}")
+            # S2 同日佐证（仅当 S3 已触发时附上）
+            if fa.get("updated") == fb.get("updated") and fa.get("updated"):
+                why.append(f"佐证 S2 同日 {fa.get('updated')}")
         if why:
             hits.append((ra, rb, "; ".join(why)))
 
