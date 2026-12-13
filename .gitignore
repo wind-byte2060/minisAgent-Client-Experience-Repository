@@ -31,3 +31,6 @@ libmeta.json
 # 工具运行产生的字节码缓存（libmeta/gate 等），不入库
 __pycache__/
 *.pyc
+
+# 全库检索面（派生生成物缓存，源 .md 优先，重跑 99-附件/tools/kb_index.py build；单一真相源 §7.3，同 libmeta 先例）
+kb.sqlite
