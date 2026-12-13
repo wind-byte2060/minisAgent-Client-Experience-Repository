@@ -1,7 +1,7 @@
 ---
 type: project
 phase: 决策
-updated: 2026-12-08
+updated: 2026-12-13
 sources: BYOVD技术与防护体系调研报告_完整版.pdf（2026-10-29 正式研究稿，十三章，撰写人=用户，A/B/C 三级证据标注）
 status: active
 tags: [project, security, byovd, kernel-driver]
@@ -70,3 +70,12 @@ Windows 内核驱动滥用（BYOVD）攻击机理与防护体系的正式研究�
 - 方法：[[动作-效果分离与验证纪律]]（第 ④⑥ 层与第十二章承诺边界是其实例化）、[[证据控制链]]、[[信息源分级与核验]]
 - 领域框架：[[Cybersecurity_Research_Framework]]
 - 关联项目：[[火绒HVM防御研究]]、[[火绒安全个人版研究]]
+
+## 12-13 外部校准：probmon CVE 编号待核（降级引用）
+
+- 上文「仅 1 个取得 CVE（probmon.sys **CVE-2024-26506**）」中的编号，**官方记录不存在**（2026-12-13 实查）：
+  - `https://cveawg.mitre.org/api/cve/CVE-2024-26506` → HTTP 404，`{"error":"CVE_RECORD_DNE","message":"The cve record for the cve id does not exist."}`（MITRE CVE Services 权威接口）
+  - NVD API 按 `cveId` 查 → totalResults 0；按关键词 `probmon` 全库检索 → 0 命中
+  - 邻号 `CVE-2024-26507` **存在**，内容为 FinalWire AIDA64（Extreme/Engineer/Business/Network Audit ≤7.00.6742）驱动提权（`MmMapIoSpace`/`IoAllocateMdl`/`MmBuildMdlForNonPagedPool`/`MmMapLockedPages`）——说明「2024-2650x 段 + 驱动提权 + BYOVD」形态合理，但**该具体编号不成立**
+- 处置：该断言降级为「论文自述，CVE 编号待核」，不得再当既成事实引用；引用时写「NDSS 2026 论文报告 7 个未知漏洞驱动中 1 个取得 CVE（编号待核）」。
+- 未做（诚实标注）：未取得该论文 PDF 正文，未核驱动名与编号的原始对应关系；要恢复原断言须抓论文原文并附页码。

@@ -3,7 +3,7 @@ type: domain-rule
 scope: 本地 LLM 工作站部署工程（量化格式 + 推理引擎 + guardrails 三层选型）
 triggers: 本地大模型工作站量化选型、端侧推理引擎选择、guardrails/护栏接入、GGUF vs 其他量化格式决策
 sources: ggml-org/llama.cpp（官方/上游仓，README 200）；vLLM 官方量化文档（docs.vllm.ai，官方）；NVIDIA/NeMo-Guardrails（官方，原 leondz/guardrails 已 404 迁至 NVIDIA 名下）；2026-12-05 抓取核验；12-09 领域实例挂前置审计步指针（[[02-通用方法论/运行环境自测纪律|运行环境自测纪律]]，02 层 12-09 新建，指针指向 02 不复制其内容）
-updated: 2026-12-09
+updated: 2026-12-13
 status: active
 tags: [domain, llm, deployment, quantization, local]
 ---
@@ -49,3 +49,5 @@ tags: [domain, llm, deployment, quantization, local]
 - 方法：[[能力缺口审计方法论]]（三层缺口排序）、[[信息源分级与核验]]（官方/活对象时效）、[[可信度分层]]
 - 同层：[[LLM训练与系统侧外部参照系]]（原理侧）、[[Agent安全外部参照系]]（护栏威胁面联动）
 - 信息源：llama.cpp / vLLM / NeMo-Guardrails 官方上游仓与文档；均 2026-12-05 抓取核验
+
+〔2026-12-13 全面校准·二次更正〕上一条「按 OWASP LLM Top 10 2025 版正式编号应为 LLM06」**撤销**：OWASP **2026 版**独立页（`top-10-for-llm-applications-2026`，2026-12-13 实抓 200）中 **LLM03 = Excessive Agency（过度代理）**、**LLM06 = Unbounded Consumption**。本行原文「LLM03 过度代理」在 2026 版语境下正确；上一轮更正用 2025 版编号纠正 2026 版正文，判错了版本。

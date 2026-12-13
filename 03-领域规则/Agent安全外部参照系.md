@@ -3,7 +3,7 @@ type: domain-rule
 scope: Agent / LLM 系统安全工程（agent 自身威胁面 + LLM 应用风险 + 工具投毒攻防 + 安全产品第三方评测口径）
 triggers: Agent 系统安全审计、LLM 应用风险清单对照、工具/MCP 投毒攻防、安全产品横向评测引用、agent 威胁面缺口审计
 sources: OWASP GenAI（官方）Agentic Top 10 / LLM Top 10（2026 版）；arXiv MCP 投毒测量 2611.03555 + PvP 防御 2612.05593（独立社区/学术）；AV-TEST / av-comparatives（独立第三方评测机构）；2026-12-05 抓取核验；2026-12-09 新增 #6 AI 模型进攻性网络安全评测口径（微软 MAI Code 2 模型卡 3.4.2.3 节 + Casaba 官方发布件，双一手源核）；2026-12-10 新增 #7 Agent 技能商店分发模型（skillhub.cn，ASI04 渠道实例映射，dev-expert-pro 三栏完整性核验判例）
-updated: 2026-12-10
+updated: 2026-12-13
 status: active
 tags: [domain, security, agent, llm, threat-model, benchmark]
 ---
@@ -52,3 +52,13 @@ tags: [domain, security, agent, llm, threat-model, benchmark]
 - 同层：[[检测与防御外部参照系]]（攻击 TTP 侧）、[[Cybersecurity_Research_Framework]]（分析主链）
 - 02 交叉映射：[[长期项目连续性与记忆治理]]（ASI06）、[[面向Agent的工具设计纪律]]（ASI02/#3/#4）、[[多Agent编排纪律]]（ASI08）
 - 信息源：OWASP GenAI 官方、arXiv（独立社区/学术）、AV-TEST/av-comparatives（独立第三方）、Casaba 官网 insights（独立评估机构发布件，12-09 核）；前三者 2026-12-05 抓取核验，#6 双源（微软 PDF + Casaba 站）2026-12-09 检索核实，#7 skillhub.cn 商店页 + 包体 zip + file API/COS 通道 2026-12-10 实测（商店社区件，页面前端数字=店方/算法自报口径）
+
+## 外部校准二次更正（2026-12-13 全面校准批）
+
+**「2026-12-13 审查批」那条更正本身有误，此处撤销。**
+
+- 事实（实抓，2026-12-13）：OWASP 官方**并行保留多版本**，2026 版在独立页 `https://genai.owasp.org/top-10-for-llm-applications-2026/`（HTTP 200），条目为：
+  `LLM01 提示注入 / LLM02 敏感信息泄露 / LLM03 过度代理 / LLM04 供应链 / LLM05 数据与模型投毒 / LLM06 无界消耗 / LLM07 错误信息 / LLM08 隐藏上下文暴露 / LLM09 向量与嵌入弱点 / LLM10 不当输出处理`。
+- 2025 版（`https://genai.owasp.org/llm-top-10/`，同日 HTTP 200）条目为：`LLM01 提示注入 / LLM02 敏感信息泄露 / LLM03 供应链 / LLM04 数据与模型投毒 / LLM05 不当输出处理 / LLM06 过度代理 / LLM07 系统提示泄露 / LLM08 向量与嵌入弱点 / LLM09 错误信息 / LLM10 无界消耗`。
+- 结论：本文件**原文「2026 版 + LLM03 过度代理」是对的**。上一轮判「原文 8/10 错」，是因为我只抓了 `/llm-top-10/` 这个默认入口（它展示 2025 列表），把「默认入口当前内容」当成了「官方当前版本」，漏了导航里的 "LLM Top 10 for 2026" 独立页。
+- 处置：原文保留（判例现场）；本条为撤销；今后引用一律带**版本页 URL + 版本号**，两个版本不得混引。
