@@ -23,8 +23,8 @@ tags: [domain, llm, deployment, quantization, local]
    - 工作站走 **GPU 推理**时，量化引擎选型对照 vLLM 量化文档（支持的量化格式/后端），与 llama.cpp（端侧/GGUF）分档——CPU/内存受限面用 llama.cpp，GPU 高吞吐面用 vLLM。
    - 文档页是活对象，支持的量化格式清单随版本增删，现查现标时间戳。
 3. **NVIDIA/NeMo-Guardrails**（官方仓，原 leondz/guardrails 已 404 迁至 NVIDIA 名下）：LLM 输入/输出/执行 **guardrails 框架**。用法：
-   - 本地工作站「护栏面」选型基准：输入过滤/输出约束/执行边界 guardrail 接入时对照此仓；与 [[Agent安全外部参照系]] 的 agent 威胁面（过度代理等）联动——guardrails 是 LLM 应用层护栏，不是 agentic 编排层控制。
-  > 〔2026-12-13 更正：原句引作「LLM03 过度代理」，按 OWASP LLM Top 10 **2025 版**正式编号应为 **LLM06**（LLM03=供应链）；编号已从本句移除，避免随版次漂移〕
+   - 本地工作站「护栏面」选型基准：输入过滤/输出约束/执行边界 guardrail 接入时对照此仓；与 [[Agent安全外部参照系]] 的 agent 威胁面（LLM03 过度代理等）联动——guardrails 是 LLM 应用层护栏，不是 agentic 编排层控制。
+  > 〔2026-12-13 更正：本行上文引作「LLM03 过度代理」有误，按 OWASP LLM Top 10 **2025 版**正式编号应为 **LLM06**（LLM03=供应链）；原文保留以便追溯，引用一律按 LLM06〕
    - **仓址更正记录**：`leondz/guardrails` 旧址 404，现官方仓 `NVIDIA/NeMo-Guardrails`（2026-12-05 核）；自动化拉取/引用走新址。
 
 ## 映射方法（本层增量）
