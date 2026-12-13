@@ -55,8 +55,22 @@ if not os.path.isdir(canon_dir):
     sys.exit(2)
 # 仅本仓自用的工具（可视化出图，姊妹仓无 graph 资产面）→ 不同步、不算漂移
 CANON_ONLY = {"generate_graph.py"}
-canon = {f: sha(os.path.join(canon_dir, f)) for f in sorted(os.listdir(canon_dir))
-         if f.endswith(".py") and f not in CANON_ONLY}
+
+def collect(dirpath):
+    """canonical 清单元数据：顶层 .py/.sh + tests/*.py（12-13 缺口批：总闸与自测集须能部署）。"""
+    out = {}
+    for f in sorted(os.listdir(dirpath)):
+        p = os.path.join(dirpath, f)
+        if os.path.isfile(p) and (f.endswith(".py") or f.endswith(".sh")) and f not in CANON_ONLY:
+            out[f] = sha(p)
+    tdir = os.path.join(dirpath, "tests")
+    if os.path.isdir(tdir):
+        for f in sorted(os.listdir(tdir)):
+            if f.endswith(".py"):
+                out["tests/" + f] = sha(os.path.join(tdir, f))
+    return out
+
+canon = collect(canon_dir)
 if not canon:
     sys.stderr.write(f"[sync_tools] FAIL-CLOSED: canonical 工具目录无 .py: {canon_dir}\n")
     sys.exit(2)
@@ -123,6 +137,7 @@ if DEPLOY:
                 continue
             print(f"  {'DRY ' if DRY else ''}部署 {f} → {repo}（{cur} → {h}）")
             if not DRY:
+                os.makedirs(os.path.dirname(tp), exist_ok=True)
                 shutil.copyfile(os.path.join(canon_dir, f), tp)
                 if sha(tp) != h:
                     sys.stderr.write(f"[sync_tools] FAIL: 部署后校验不符 {tp}\n")

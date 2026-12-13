@@ -26,7 +26,7 @@ fail-closed（同 near_dup_scan 判例 12-07 F9）：
 """
 import argparse, hashlib, math, os, re, sqlite3, sys, time
 
-LAYERS = ("01-用户画像", "02-通用方法论", "03-领域规则",
+LAYERS = ("00-首页", "01-用户画像", "02-通用方法论", "03-领域规则",
           "04-任务工作流", "05-项目档案", "06-案例沉淀")
 DB = "kb.sqlite"
 RE_WORD = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_\-./]*')

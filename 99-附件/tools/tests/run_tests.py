@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""机检面回归测试集（12-13 P0，三仓同步）。
+
+定位：库里 8 个机检工具「能查库，不能查自己」。12-13 曾同日发现三件工具各带判据缺陷
+（子串假通过 / 定义自指 / 子号漏抽），修好后**修复证据没有固化成可重跑的负例**——
+下次任何一次改动都可能静默退回缺陷态而无人发现。本文件把这些缺陷做成固定用例。
+
+判据取向：每个用例同时含**对型正例**（该抓的抓住）与**同族负例**（不该抓的不抓）。
+只验正例 = 12-13 那次的翻车方式本身（负例选得太友好）。
+
+用法：
+  python3 99-附件/tools/tests/run_tests.py            # 全跑，全过 exit 0，任一失败 exit 1
+  python3 99-附件/tools/tests/run_tests.py -v         # 打印每个用例的输出尾部
+设计：不依赖库本体、不写库本体——每个用例在 tempdir 造最小夹具，跑真工具断言输出。
+"""
+import os, subprocess, sys, tempfile, shutil, textwrap
+
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VERBOSE = "-v" in sys.argv
+FAILED = []
+
+def sh(cmd, cwd=None):
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+def write(root, rel, body):
+    p = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "w", encoding="utf-8").write(textwrap.dedent(body).lstrip("\n"))
+    return p
+
+def check(name, cond, detail=""):
+    if cond:
+        print(f"  PASS  {name}")
+    else:
+        print(f"  FAIL  {name}")
+        if detail:
+            print(textwrap.indent(detail.strip()[-1200:], "        "))
+        FAILED.append(name)
+
+def base_vault(root):
+    """最小可识别 vault：条文层目录齐备，各层索引存在（否则 coverage 走 fallback 分支）。"""
+    write(root, "00-首页/首页.md", """
+        ---
+        type: index
+        updated: 2026-12-13
+        tags: [index]
+        sources: 测试夹具
+        ---
+        # 首页
+        - [[用户画像]]
+        - [[通用方法论索引]]
+        - [[领域规则索引]]
+    """)
+    write(root, "01-用户画像/用户画像.md", """
+        ---
+        type: profile
+        updated: 2026-12-13
+        tags: [profile]
+        sources: 测试夹具
+        ---
+        # 用户画像
+        夹具。
+    """)
+    write(root, "02-通用方法论/通用方法论索引.md", """
+        ---
+        type: index
+        updated: 2026-12-13
+        tags: [index]
+        sources: 派生视图
+        ---
+        # 通用方法论索引
+    """)
+    for d, idx in (("03-领域规则", "领域规则索引"), ("04-任务工作流", "任务工作流索引")):
+        write(root, f"{d}/{idx}.md", f"""
+            ---
+            type: index
+            updated: 2026-12-13
+            tags: [index]
+            sources: 派生视图
+            ---
+            # {idx}
+        """)
+
+def fm(body):
+    return "---\ntype: methodology\nupdated: 2026-12-13\nstatus: active\ntags: [x]\nsources: 夹具\n---\n" + body
+
+# ---------------------------------------------------------------- 用例
+
+def t_index_coverage_substring():
+    """12-13 缺陷①：子串包含匹配 → 前缀同名的未登记文件被静默放行。"""
+    print("[case] near_dup_scan --index-coverage 边界匹配（子串假通过回归）")
+    root = tempfile.mkdtemp(prefix="kv_cov_")
+    try:
+        base_vault(root)
+        write(root, "02-通用方法论/Git历史改写与共享仓库纪律.md", fm("# Git历史改写与共享仓库纪律\n内容。\n"))
+        write(root, "02-通用方法论/通用方法论索引.md", """
+            ---
+            type: index
+            updated: 2026-12-13
+            tags: [index]
+            sources: 派生视图
+            ---
+            # 通用方法论索引
+            | 规则 | 一句话 |
+            |---|---|
+            | [[Git历史改写与共享仓库纪律]] | 已登记 |
+        """)
+        # 正例：孤儿文件 `Git历史改写.md` 是已登记文件名的前缀 → 必须被判 MISSING-INDEX
+        write(root, "02-通用方法论/Git历史改写.md", fm("# Git历史改写\n孤儿。\n"))
+        rc, out = sh([sys.executable, os.path.join(TOOLS, "near_dup_scan.py"), root, "--index-coverage"])
+        check("前缀同名孤儿被判漏登记（exit 1）", rc == 1, out)
+        check("定位到 Git历史改写", "MISSING-INDEX" in out and "Git历史改写" in out, out)
+
+        # 负例（同族）：把孤儿登记进索引后必须转绿，防「一律报红」的假修复
+        os.remove(os.path.join(root, "02-通用方法论/Git历史改写.md"))
+        rc2, out2 = sh([sys.executable, os.path.join(TOOLS, "near_dup_scan.py"), root, "--index-coverage"])
+        check("登记齐备后转绿（exit 0）", rc2 == 0, out2)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_rule_ledger_subitem():
+    """12-13 缺陷②：正则只认 ^\\d+\\. → 2a./3a. 子条漏抽。"""
+    print("[case] rule_ledger 子号抽取（2a/2b 漏抽回归）")
+    root = tempfile.mkdtemp(prefix="kv_led_")
+    try:
+        base_vault(root)
+        write(root, "02-通用方法论/子号夹具.md", fm("# 子号夹具\n\n## 规则\n\n1. **第一条**：内容。\n2. **第二条**：内容。\n2a. **子条 a**：内容。\n2b. **子条 b**：内容。\n\n## 边界\n\n无。\n"))
+        rc, out = sh([sys.executable, os.path.join(TOOLS, "rule_ledger.py"), root])
+        # 1 + 2 + 2a + 2b = 4 条（02 层）
+        ok = "02=4" in out
+        check("子号 2a/2b 入台账（02=4）", ok, out)
+        check("无重号误报", "DUP-NO" not in out, out)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_gate_scan_selfref():
+    """12-13 缺陷③：条文自己整表枚举标记词 → 自我命中，精度 0。"""
+    print("[case] gate_scan 定义自指 vs 真草稿（双面同测）")
+    root = tempfile.mkdtemp(prefix="kv_gate_")
+    try:
+        base_vault(root)
+        # 负例：定义式枚举（点名禁止语境）+ 引号 verbatim + 括号枚举，均不得计入
+        write(root, "00-首页/维护纪律.md", """
+            ---
+            type: convention
+            updated: 2026-12-13
+            tags: [convention]
+            sources: 夹具
+            ---
+            # 维护纪律
+
+            1. 草稿禁推：条文层不接受 TODO、TBD、待补、待定稿 等记号。
+            2. 判据记号列表（TODO、TBD、待补）仅作说明，不是草稿形态。
+            3. 引号内 verbatim「TBD」同样不计。
+        """)
+        rc, out = sh([sys.executable, os.path.join(TOOLS, "gate_scan.py"), root])
+        check("定义自指 0 命中", "条文层总命中: 0" in out, out)
+
+        # 正例：真实草稿形态必须抓住（防「一律归零」的假修复）
+        write(root, "02-通用方法论/草稿夹具.md", fm("# 草稿夹具\n\n- 结论：（待补）\n- 数据 TBD\n"))
+        rc2, out2 = sh([sys.executable, os.path.join(TOOLS, "gate_scan.py"), root])
+        m = [l for l in out2.splitlines() if "条文层总命中" in l]
+        hit = int(m[0].split(":")[-1].strip()) if m else -1
+        check("真草稿被抓（命中 ≥2）", hit >= 2, out2)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_index_health_duplink():
+    """索引双写双链 [[X X]] = 幽灵节点源，必须被检。"""
+    print("[case] near_dup_scan --index-health 双写双链")
+    root = tempfile.mkdtemp(prefix="kv_ih_")
+    try:
+        base_vault(root)
+        write(root, "02-通用方法论/甲文件.md", fm("# 甲文件\n内容。\n"))
+        write(root, "02-通用方法论/通用方法论索引.md", """
+            ---
+            type: index
+            updated: 2026-12-13
+            tags: [index]
+            sources: 派生视图
+            ---
+            # 通用方法论索引
+            - [[甲文件 甲文件]]
+        """)
+        rc, out = sh([sys.executable, os.path.join(TOOLS, "near_dup_scan.py"), root, "--index-health"])
+        check("双写双链被抓", "BROKEN-DUPLINK" in out, out)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_schema_check():
+    """元数据模式校验：type 词表 / kind 词表 / 必填字段。"""
+    print("[case] schema_check 元数据模式")
+    tc = os.path.join(TOOLS, "schema_check.py")
+    if not os.path.exists(tc):
+        check("schema_check.py 存在", False, "工具缺失")
+        return
+    root = tempfile.mkdtemp(prefix="kv_sch_")
+    try:
+        base_vault(root)
+        # 正例：合法件
+        write(root, "02-通用方法论/合法件.md", fm("# 合法件\n内容。\n"))
+        rc, out = sh([sys.executable, tc, root])
+        check("合法件 exit 0", rc == 0, out)
+
+        # 负例：未知 type + 缺 updated → 必须 exit 1
+        write(root, "02-通用方法论/坏件.md", """
+            ---
+            type: method
+            tags: [x]
+            sources: 夹具
+            ---
+            # 坏件
+            内容。
+        """)
+        rc2, out2 = sh([sys.executable, tc, root])
+        check("未知 type 被拒（exit 1）", rc2 == 1, out2)
+        check("报出 type 问题", "TYPE" in out2.upper(), out2)
+        check("报出缺字段", "MISSING" in out2.upper(), out2)
+
+        # 05 滞留检测：进行中却长期未更新 = 断点交接缺失（WARN，不阻断）
+        os.remove(os.path.join(root, "02-通用方法论/坏件.md"))
+        old = (__import__("datetime").date.today() - __import__("datetime").timedelta(days=60)).isoformat()
+        write(root, f"05-项目档案/滞留项目.md", f"---\ntype: project\nphase: 执行\nupdated: {old}\ntags: [project]\nsources: 夹具\n---\n# 滞留项目\n正文。\n")
+        rc3, out3 = sh([sys.executable, tc, root])
+        check("滞留项目报 STALE-INFLIGHT", "STALE-INFLIGHT" in out3, out3)
+        check("滞留仅告警不阻断（exit 0）", rc3 == 0, out3)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_kb_index():
+    """检索面：build + search 往返（probe 自检不复红）。"""
+    print("[case] kb_index build/search 往返")
+    root = tempfile.mkdtemp(prefix="kv_kb_")
+    try:
+        base_vault(root)
+        write(root, "02-通用方法论/证据控制链.md", fm("# 证据控制链\n\n证据控制链要求每条结论都有可核对锚点。\n"))
+        rc, out = sh([sys.executable, os.path.join(TOOLS, "kb_index.py"), "build", root])
+        check("build 通过自检（exit 0）", rc == 0, out)
+        rc2, out2 = sh([sys.executable, os.path.join(TOOLS, "kb_index.py"), "search", "可核对锚点", "--root", root])
+        check("search 命中（exit 0）", rc2 == 0 and "证据控制链" in out2, out2)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_fail_closed():
+    """fail-closed：错根必须 exit 2，绝不静默假绿（12-07 F9 判例）。"""
+    print("[case] 错根 fail-closed")
+    for tool in ("near_dup_scan.py", "gate_scan.py", "rule_ledger.py", "schema_check.py"):
+        p = os.path.join(TOOLS, tool)
+        if not os.path.exists(p):
+            continue
+        rc, out = sh([sys.executable, p, "/tmp"])
+        check(f"{tool} 错根 exit≠0", rc != 0, f"rc={rc}\n{out}")
+
+def main():
+    print(f"tools dir: {TOOLS}")
+    for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
+               t_index_health_duplink, t_schema_check, t_kb_index, t_fail_closed):
+        fn()
+    print()
+    if FAILED:
+        print(f"FAILED {len(FAILED)}: " + "; ".join(FAILED))
+        return 1
+    print("ALL PASS")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
