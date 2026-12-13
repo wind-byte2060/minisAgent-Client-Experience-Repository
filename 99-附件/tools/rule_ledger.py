@@ -84,30 +84,58 @@ def parse02(text):
 def parse03(text):
     """03 层：全部 `## ` 标题为可寻址单元（中文序号章节 + 参照系档案骨架段都收）。
     地址取中文序号（有五、六…）否则取标题归一化前 12 字——两层体裁混住是本层现状，
-    不强改原文（12-13 架构审查：84 个二级标题仅 18 个自带中文序号）。"""
+    不强改原文（12-13 架构审查：84 个二级标题仅 18 个自带中文序号）。
+
+    12-13 触发层修正：原实现 `text` 只放标题（「边界」「关联」=2 字），台账对 03 层实际
+    不存内容，路由与 COLD 判据都拿不到信号。现补该节正文（截 600 字），与 02 口径一致。
+    """
     out = []
-    for line in text.split("\n"):
+    lines = text.split("\n")
+
+    def body_after(i):
+        buf = []
+        for nxt in lines[i + 1:]:
+            if re.match(r"^##\s", nxt):
+                break
+            if nxt.strip():
+                buf.append(nxt.strip())
+        return " ".join(buf)
+
+    for i, line in enumerate(lines):
         m = re.match(r"^##\s+(?:([%s]+)、)?\s*(.+)$" % CN, line)
         if m:
             no = "§" + m.group(1) if m.group(1) else "§" + norm(m.group(2))[:12]
-            out.append({"no": no, "text": m.group(2)})
+            out.append({"no": no, "text": (m.group(2) + "。" + body_after(i))[:600]})
             continue
         m = re.match(r"^###\s+(\d+\.\d+)\s*(.*)$", line)
         if m:
-            out.append({"no": "§" + m.group(1), "text": m.group(2)})
+            out.append({"no": "§" + m.group(1), "text": (m.group(2) + "。" + body_after(i))[:600]})
     return out
 
-
 def parse04(text):
-    """04 层：全部 `## ` 章节；无章节的纯步骤文件抽 `N. **…**` 步骤（九步式工作流）。"""
+    """04 层：全部 `## ` 章节；无章节的纯步骤文件抽 `N. **…**` 步骤（九步式工作流）。
+
+    12-13 触发层修正：原实现只取章节标题（标题多为「触发」「步骤」2 字），`text`/`bytes` 因此
+    近乎为空——台账对 04 层实际只存了标签不是内容，路由与 COLD 判据都拿不到信号。
+    现改为章节标题 + 该节正文（截 600 字），与 02/03 口径一致。
+    """
     out = []
-    for line in text.split("\n"):
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
         m = re.match(r"^##\s+(?:[%s]+、)?\s*(.+)$" % CN, line)
-        if m:
-            out.append({"no": "§" + norm(m.group(1))[:12], "text": m.group(1)})
+        if not m:
+            continue
+        body = []
+        for nxt in lines[i + 1:]:
+            if re.match(r"^##\s", nxt):
+                break
+            if nxt.strip():
+                body.append(nxt.strip())
+        out.append({"no": "§" + norm(m.group(1))[:12],
+                    "text": (m.group(1) + "。" + " ".join(body))[:600]})
     if out:
         return out
-    for line in text.split("\n"):
+    for line in lines:
         m = re.match(r"^(\d+)\.\s+\*\*(.+?)\*\*", line)
         if m:
             out.append({"no": "step" + m.group(1), "text": m.group(2)})
@@ -140,7 +168,9 @@ for lk, d in LAYERS.items():
                 rid = f"{lk}-{slug}#{no}"
                 title = norm(u["text"])[:40]
                 entries.append({"id": rid, "layer": lk, "file": rel, "no": str(no),
-                                "title": title, "fp": fp(u["text"]), "bytes": len(u["text"])})
+                                "title": title, "fp": fp(u["text"]), "bytes": len(u["text"]),
+                                # text = 规则正文前 600 字（12-13 触发层用；派生物，供 rule_router 消费）
+                                "text": u["text"][:600]})
             dup = [k for k, v in seen.items() if v > 1]
             for k in dup:
                 issues.append(("DUP-NO", rel, f"同号条目 {k} 出现 {seen[k]} 次"))

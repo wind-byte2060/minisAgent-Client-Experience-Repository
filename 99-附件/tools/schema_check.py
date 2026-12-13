@@ -109,6 +109,8 @@ for p in sorted(files):
             errors.append((r, "KIND-UNKNOWN", f"kind={k} 不在词表 {sorted(KIND_OK)}"))
     if k and layer != "06-案例沉淀":
         warns.append((r, "KIND-MISPLACED", f"kind 字段只用于 06 层，此件在 {layer}"))
+    if layer == "06-案例沉淀" and k == "lesson" and "violated_rules" not in fm:
+        warns.append((r, "NO-VIOLATED-RULES", "lesson 未标 violated_rules（本次违反了哪几条既有规则）——反馈层拿不到信号，规则有效性无从统计"))
     if layer == "06-案例沉淀" and not k and not r.endswith("索引.md") and not os.path.basename(p).startswith("目录说明"):
         errors.append((r, "KIND-MISSING", "06 层实体件须有 kind（lesson / incident / extraction）"))
     st = fm.get("status", "")

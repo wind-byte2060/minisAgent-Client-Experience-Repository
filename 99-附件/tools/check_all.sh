@@ -131,6 +131,24 @@ if [ -f "$TOOLS/ghost_shell_sweep.py" ]; then
   else row "幽灵壳" FAIL "$(echo "$OUT" | grep -E 'CLEAN|REVIEW|NESTED|FAIL' | head -3 | tr '\n' ';')"; fi
 fi
 
+# ---- 11. 规则路由（触发层：任务描述能否落到规则上）----
+if [ -f "$TOOLS/rule_router.py" ] && [ -f "$ROOT/rule_ledger.json" ]; then
+  RS=$($PY "$TOOLS/rule_router.py" stats "$ROOT" 2>/dev/null || $PY "$TOOLS/rule_router.py" stats 2>&1)
+  if echo "$RS" | grep -q '^units='; then
+    row "规则路由" PASS "$(echo "$RS" | head -1 | cut -c1-46)"
+  else row "规则路由" FAIL "stats 失败"; fi
+else
+  row "规则路由" SKIP "未建台账或工具缺失"
+fi
+
+# ---- 12. 违规反馈（规则命中率：哪几条立了等于没立）----
+if [ -f "$TOOLS/violation_stats.py" ]; then
+  VOUT=$($PY "$TOOLS/violation_stats.py" --root "$ROOT" 2>&1); RC=$?
+  VSUM=$(echo "$VOUT" | head -1 | sed 's/\[violation_stats\] //')
+  if [ $RC -ne 0 ]; then row "违规反馈" FAIL "存在 BAD-REF（规则 id 失联）"
+  else row "违规反馈" PASS "$VSUM"; fi
+fi
+
 # ---- 11. 三仓工具同步（仅 canonical 仓跑）----
 if [ -f "$TOOLS/generate_graph.py" ] && [ -f "$TOOLS/sync_tools.py" ]; then
   OUT=$($PY "$TOOLS/sync_tools.py" --check --quiet 2>&1); RC=$?

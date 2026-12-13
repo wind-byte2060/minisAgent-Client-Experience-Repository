@@ -242,6 +242,62 @@ def t_kb_index():
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
+def t_rule_router():
+    """触发层：任务描述能否落到正确规则（顺序也要对：首条命中须是专指那条）。"""
+    print("[case] rule_router 任务描述 → 规则路由")
+    tc = os.path.join(TOOLS, "rule_router.py")
+    root = tempfile.mkdtemp(prefix="kv_rr_")
+    try:
+        base_vault(root)
+        os.makedirs(os.path.join(root, "06-案例沉淀/Agent教训"), exist_ok=True)
+        write(root, "04-任务工作流/Android存储孤儿数据故障SOP.md",
+              "---\ntype: workflow\nupdated: 2026-12-13\ntags: [workflow]\nsources: 夹具\n---\n"
+              "## 触发\n手机存储出现删不掉的文件、系统日志报 EACCES 权限拒绝时启用本 SOP。\n")
+        write(root, "02-通用方法论/无关纪律.md",
+              "---\ntype: methodology\nupdated: 2026-12-13\ntags: [x]\nsources: 夹具\n---\n"
+              "## 规则\n\n1. **提交信息要写清动机**：正文说明为什么要改。\n\n## 边界\n无。\n")
+        write(root, "rule_ledger.json",
+              '{"entries": ['
+              '{"id":"04-Android存储孤儿数据故障SOP#§触发","layer":"04",'
+              '"file":"04-任务工作流/Android存储孤儿数据故障SOP.md","no":"§触发","title":"触发",'
+              '"text":"触发。手机存储出现删不掉的文件、系统日志报 EACCES 权限拒绝时启用本 SOP。","bytes":48},'
+              '{"id":"02-无关纪律#1","layer":"02","file":"02-通用方法论/无关纪律.md","no":"1",'
+              '"title":"提交信息要写清动机","text":"提交信息要写清动机：正文说明为什么要改。","bytes":24}'
+              ']}')
+        rc, out = sh([sys.executable, tc, "match", "手机存储里的文件删不掉 报 EACCES", "--root", root])
+        check("exit 0 且有命中", rc == 0, out)
+        first = [l for l in out.splitlines() if l.strip().startswith("[") and "rule_router" not in l]
+        check("首条命中 Android SOP", bool(first) and "Android" in first[0], out)
+        rc2, out2 = sh([sys.executable, tc, "match", "完全不相关的查询词 zzzqqq", "--root", root])
+        check("零命中 exit 3", rc2 == 3, out2)
+        rc3, out3 = sh([sys.executable, tc, "match", "手机", "--root", "/tmp"])
+        check("缺台账 fail-closed exit 2", rc3 == 2, out3)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_violation_stats():
+    """反馈层：violated_rules 聚合 + 坏引用拦截。"""
+    print("[case] violation_stats 规则命中率")
+    tc = os.path.join(TOOLS, "violation_stats.py")
+    root = tempfile.mkdtemp(prefix="kv_vs_")
+    try:
+        base_vault(root)
+        write(root, "rule_ledger.json", '{"entries":[{"id":"02-甲#1","layer":"02","file":"x","no":"1","title":"甲","text":"甲","bytes":1}]}')
+        le = "---\ntype: case\nkind: lesson\nupdated: 2026-12-13\ntags: [case]\nsources: 夹具\n"
+        write(root, "06-案例沉淀/Agent教训/丙.md", le + "violated_rules: [02-甲#1]\n---\n# 丙\n")
+        write(root, "06-案例沉淀/Agent教训/丁.md", le + "violated_rules: [02-甲#1, 02-不存在#9]\n---\n# 丁\n")
+        rc, out = sh([sys.executable, tc, "--root", root])
+        check("坏引用被拦（exit 1）", rc == 1, out)
+        check("报出 BAD-REF", "02-不存在#9" in out, out)
+        # 去掉坏引用后应转绿，且榜上计数为 2
+        p = os.path.join(root, "06-案例沉淀/Agent教训/丁.md")
+        open(p, "w", encoding="utf-8").write(le + "violated_rules: [02-甲#1]\n---\n# 丁\n")
+        rc2, out2 = sh([sys.executable, tc, "--root", root])
+        check("修复后 exit 0", rc2 == 0, out2)
+        check("聚合计数 2×", "2×" in out2, out2)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
 def t_fail_closed():
     """fail-closed：错根必须 exit 2，绝不静默假绿（12-07 F9 判例）。"""
     print("[case] 错根 fail-closed")
@@ -255,7 +311,7 @@ def t_fail_closed():
 def main():
     print(f"tools dir: {TOOLS}")
     for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
-               t_index_health_duplink, t_schema_check, t_kb_index, t_fail_closed):
+               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed):
         fn()
     print()
     if FAILED:

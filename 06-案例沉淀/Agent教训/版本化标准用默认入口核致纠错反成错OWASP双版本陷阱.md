@@ -1,6 +1,7 @@
 ---
 type: case
 kind: lesson
+violated_rules: [02-信息源分级与核验#8]
 domain: 信息源核验 / 版本化标准
 date: 2026-12-13
 updated: 2026-12-13
