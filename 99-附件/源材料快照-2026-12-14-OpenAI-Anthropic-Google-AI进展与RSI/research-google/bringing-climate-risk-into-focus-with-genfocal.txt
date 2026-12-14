@@ -1,0 +1,467 @@
+=== bringing-climate-risk-into-focus-with-genfocal.html ===
+Bringing climate risk into focus with GenFocal 
+
+ Skip to main content 
+
+ Explore our many areas of focus
+
+ Explore all research areas
+
+ Applied AI & sciences
+
+ Earth AI
+
+ Health AI
+
+ Science AI
+
+ Sustainability & crisis resilience
+
+ Foundational ML & algorithms
+
+ Algorithms & theory
+
+ Information retrieval
+
+ Machine intelligence
+
+ Machine perception
+
+ Natural language processing
+
+ People, systems & quantum AI
+
+ Human-computer interaction and visualization
+
+ Networking
+
+ Quantum AI
+
+ Responsible AI
+
+ Anti abuse
+
+ Software engineering
+
+ Software systems
+
+ Learn More
+
+ Publications
+
+ Projects
+
+ Building a collaborative ecosystem
+
+ Datasets
+
+ Access high-quality datasets to accelerate your research.
+
+ Tools & services
+
+ Explore our latest AI models and products.
+
+ Open source
+
+ Discover open-source code and collaborate with the community.
+
+ Try Deep Review
+
+ Get detailed AI feedback on complex documents
+
+ Shaping the future together
+
+ See all programs
+
+ Faculty programs
+
+ Participating in the academic research community through meaningful engagement with university faculty.
+
+ Student programs
+
+ Supporting the next generation of researchers through a wide range of programming.
+
+ R&D programs
+
+ Collaborating with industry and academic experts to support foundational science and innovation.
+
+ Locations
+
+ Find your place in our global offices and research labs.
+
+ Translating discovery into real-world impact
+
+ People
+
+ Our researchers drive advancements in computer science through both fundamental and applied research.
+
+ Teams
+
+ Collaborative groups tackling the world's most challenging AI problems.
+
+ Research 
+
+ Explore our many areas of focus
+
+ Explore all research areas
+
+ Applied AI & sciences
+
+ Earth AI
+
+ Health AI
+
+ Science AI
+
+ Sustainability & crisis resilience
+
+ Foundational ML & algorithms
+
+ Algorithms & theory
+
+ Information retrieval
+
+ Machine intelligence
+
+ Machine perception
+
+ Natural language processing
+
+ People, systems & quantum AI
+
+ Human-computer interaction and visualization
+
+ Networking
+
+ Quantum AI
+
+ Responsible AI
+
+ Anti abuse
+
+ Software engineering
+
+ Software systems
+
+ Learn More
+
+ Publications
+
+ Projects
+
+ Resources 
+
+ Building a collaborative ecosystem
+
+ Datasets
+
+ Access high-quality datasets to accelerate your research.
+
+ Tools & services
+
+ Explore our latest AI models and products.
+
+ Open source
+
+ Discover open-source code and collaborate with the community.
+
+ Try Deep Review
+
+ Get detailed AI feedback on complex documents
+
+ Conferences & events
+
+ Careers 
+
+ Shaping the future together
+
+ See all programs
+
+ Faculty programs
+
+ Participating in the academic research community through meaningful engagement with university faculty.
+
+ Student programs
+
+ Supporting the next generation of researchers through a wide range of programming.
+
+ R&D programs
+
+ Collaborating with industry and academic experts to support foundational science and innovation.
+
+ Locations
+
+ Find your place in our global offices and research labs.
+
+ Blog
+
+ About 
+
+ Translating discovery into real-world impact
+
+ People
+
+ Our researchers drive advancements in computer science through both fundamental and applied research.
+
+ Teams
+
+ Collaborative groups tackling the world's most challenging AI problems.
+
+ Google 
+
+ Research 
+
+ Google AI
+
+ Learn about all our AI
+
+ Google DeepMind
+
+ Explore the frontier of AI
+
+ Google Labs
+
+ Try our AI experiments
+
+ Research
+
+ Resources
+
+ Conferences & events
+
+ Careers
+
+ Blog
+
+ About
+
+ play silent looping video 
+ pause silent looping video 
+
+ unmute video 
+ mute video 
+
+ Home 
+
+ Blog 
+
+ Bringing climate risk into focus with GenFocal
+
+ November 30, 2026
+ Leonardo Zepeda-Núñez and Ignacio Lopez-Gomez, Research Scientists, Google Research
+
+ Climate models project how the Earth will warm over coming decades, yet their coarse grids blur out the storms and heatwaves that local communities face. Published in Nature Machine Intelligence , GenFocal uses probabilistic machine learning to map coarse climate projections onto fine-scale weather data for regional risk assessment. To support reproducibility and broader adoption, we are also open-sourcing GenFocal on GitHub .
+
+ Quick links
+
+ Paper 
+
+ GenFocal GitHub 
+
+ Share 
+
+ Copy link 
+
+ ×
+
+ Roads, power grids, hospitals, and coastal flood walls are built to stand for decades. To design infrastructure resilient to a changing climate, planners need reliable probabilities of local extremes: how often hurricane-force winds will strike a coastline, whether neighboring cities will hit peak electricity demand on the same afternoon, or how frequently five straight days of oppressive humid heat will occur.
+ Physics-based simulations of the Earth’s atmosphere, oceans, and land provide our primary window into how climate will change over coming decades. Climate, however, is both global and chaotic. Planetary-scale circulation shapes weather thousands of kilometers away, while small fluctuations accumulate over time and make future weather uncertain. Capturing both requires a global model run across ensembles of hundreds of simulations, forcing models to operate at low spatial resolution (roughly 100-kilometer grids) that smooth out coastlines, mountain valleys, and localized hazards such as hurricanes.
+ In “ Regional climate risk assessment from climate models using probabilistic machine learning ”, published in Nature Machine Intelligence , we introduce GenFocal, an end-to-end probabilistic machine learning (ML) framework that maps coarse global climate simulations directly to sharp, local weather trajectories. Trained on climate simulations and historical weather reanalyses, GenFocal generates 2-hourly regional weather on an approximately 25-kilometer grid. It captures complex hazards, such as hurricanes and multi-day humid heat waves, without the computational expense of regional physics simulations.
+
+ Zooming in without matching calendar dates
+ Translating coarse projections into local weather, known as downscaling , has traditionally faced a steep trade-off. High-resolution regional climate models resolve local terrain and storms accurately, yet they are too computationally expensive to run across hundreds of multi-decade simulations. Statistical downscaling models run cheaper, yet their simplifying assumptions distort how temperature, humidity, and wind covary across space and time.
+ ML faces an additional obstacle. Unlike sharpening a blurry photograph, where models train on millions of matched blurry-and-sharp pairs of the same scene, free-running climate simulations have no day-by-day correspondence with historical weather. This mismatch, caused by the chaotic “ butterfly effect ”, means that a climate model generates its own internal weather timeline. Its storms never fall on the same calendar dates as historical observations. Because simulated and observed days cannot be paired directly during training, existing direct downscaling methods (such as BCSD or STAR-ESDM ) typically rely on simplified statistical rules that break the physical links between temperature, humidity, and wind, and thus cannot capture complex environmental risks such as humid heatwaves.
+
+ Surface wind speed from August 21 to 31, 2005, spanning eight days before to two days after Hurricane Katrina's Gulf Coast landfall . Historical ERA5 reanalysis ( left ; circle tracking Katrina) resolves Katrina's Bahamas genesis, whereas a free-running CESM2-LENS2 climate simulation (~150 km, daily mean, right ) on the same calendar dates follows an independent, smoothed weather timeline with no Gulf hurricane. 
+
+ GenFocal overcomes this hurdle with three components:
+ Aligning unpaired climate statistics: First, a generative rectified flow model maps the statistical distribution of coarse daily (~150 km) climate outputs onto coarsened historical weather from ERA5 (a global reconstruction combining satellite and station observations), removing model biases without needing matching dates while preserving physical links across variables.
+ Zooming in across space and time: Second, trained on paired coarse and sharp historical ERA5 data, a conditional diffusion model adds fine-scale details shaped by local terrain and coastlines, sharpening daily fields into 2-hourly, ~25-kilometer weather maps and sampling multiple realizations to quantify uncertainty.
+ Stitching continuous multi-day weather: Both stages model multi-day sequences rather than isolated snapshots and blend overlapping windows smoothly across seasons, capturing both daytime heating cycles and week-long storm tracks.
+
+ GenFocal maps coarse daily climate simulations (Y, ~150 km) to 2-hourly regional weather sequences (X, ~25 km) by aligning unpaired coarse distributions with a rectified flow model and sampling fine-scale spatiotemporal details with a conditional diffusion model. 
+
+ Finding hurricanes hidden in coarse projections
+ Coarse global climate models miss most hurricanes altogether, failing to generate hurricane-force wind fields and representing at best a fraction of storms as weak, diffuse disturbances. Because they still resolve the warm seas, moisture, and large-scale wind patterns that spawn storms, GenFocal can reconstruct realistic tropical cyclone lifecycles directly from standard coarse climate variables, without specialized storm emulators or hurricane-specific training rules.
+
+ Seven-day evolution of a synthetic North Atlantic hurricane generated by GenFocal from a free-running 2010–2019 climate simulation ( left ) alongside a comparable historical storm in ERA5 reanalysis (Hurricane Earl, right ). Because the chaotic climate simulation evolves on its own timeline, the two storms are distinct events on different dates; even so, from coarse daily inputs alone, GenFocal produces a Category 2 hurricane whose eye, eyewall wind field, track, and intensity closely resemble observed storms like Earl. 
+
+ Trained on 1980–1999 data and tested out of sample on 2010–2019 simulations from a 100-member global climate ensemble (CESM2-LENS2), GenFocal turns faint large-scale signals into realistic Atlantic storm seasons. Whereas a single 10-year raw LENS2 simulation resolves only 17 distorted storms, GenFocal generates 80 tropical cyclones, closely matching the 78 observed in ERA5 across genesis zones, track lengths, wind speeds, and coastal landfalls.
+
+ GenFocal increases the resolution of a large ensemble of climate projections (LENS2, top ), revealing the evolution of tropical cyclones not resolved by the original coarse data ( middle ). The number and tracks of North Atlantic tropical cyclones simulated by GenFocal closely follow historical data over the period 2010–2019 ( bottom ). 
+
+ Capturing compound heat waves across cities
+ Severe heat impacts rarely stem from temperature alone. Public health emergencies and grid blackouts depend on compounding factors: the heat index (what heat plus humidity feels like to the human body), persistence (multi-day streaks with little relief), and spatial patterns (how sea breezes cool coastal cities while inland valleys bake).
+ Benchmarked across the contiguous United States during summer (2010–2019) against two widely used statistical methods, STAR-ESDM and BCSD , GenFocal cuts extreme (99th-percentile) heat index bias by over 35% and reduces errors in concurrent heat-and-humidity extremes by 44%. For five-day streaks above the US National Weather Service “extreme caution” heat index threshold (~32 °C / 90 °F), GenFocal lowers average bias by 44% compared to BCSD and 57% compared to STAR-ESDM, while reproducing how sea breezes keep San Francisco cool during inland California heat spikes.
+
+ Summer (2010–2019) contiguous US compound heat evaluation against ERA5 observations (a–c) across 99th-percentile heat index, concurrent temperature (T₂) and humidity (q₂) tail dependence, and annual five-day “extreme caution” heat streaks. Lower rows show estimation bias and mean absolute error (m.a.e.) for GenFocal (d–f), BCSD (g–i), and STAR-ESDM (j–l). 
+
+ Summer (2010–2019) spatial correlations of afternoon heat index (a–d) and 10-meter wind speed (e–h) relative to San Francisco (star) across ERA5 reanalysis, GenFocal, BCSD, and STAR-ESDM, with insets reporting spatial correlation error (s.c.e.). GenFocal captures how coastal sea breezes and topography decouple San Francisco from inland California heat spikes, whereas statistical baselines smear correlations smoothly across the Coast Ranges. 
+
+ Projecting future local climate risks
+ To test how well GenFocal preserves regional climate change signals over coming decades, we evaluated projections of Western US summer heat through 2080 and North Atlantic hurricanes in the 2050s.
+ For the hottest 10% of summer days between 2020 and 2080, statistical baselines (BCSD and STAR-ESDM) project nearly uniform warming of 2 to 3 °C across regions. GenFocal instead tracks high-resolution (9 km and 45 km) physics-based Weather Research and Forecasting (WRF) simulations, projecting moderated coastal warming in San Diego alongside sharper inland warming across Sacramento, Phoenix, Albuquerque, and Portland. Across 8,000 downscaled August–October hurricane seasons comparing 2050–2059 against 2010–2019, GenFocal also projects more frequent tropical storm and hurricane landfalls along the US Gulf and East Coasts and stronger coastal winds shifting poleward toward the Carolinas and Mid-Atlantic.
+
+ Projected warming (2020–2080) of the hottest 10% of summer days across five Western US cities (1 K = 1 °C). GenFocal (green) matches coastal moderation in San Diego and sharp inland warming seen in physics-based WRF runs, unlike BCSD (blue) and STAR-ESDM (red). 
+
+ Looking ahead
+ As climate science enters a new era with larger ensembles and ML-accelerated global simulators, such as NeuralGCM , turning planetary projections into actionable local information is more valuable than ever. By removing the need for date-matched training pairs and costly regional simulations, GenFocal brings local climate risk into sharper focus for communities, grid operators, and adaptation planners. To support further research, we have open-sourced the GenFocal code on GitHub alongside pretrained checkpoints , evaluation benchmarks , and downscaled climate ensembles on Google Cloud.
+
+ Acknowledgements
+ This research was conducted by Zhong Yi Wan, Ignacio Lopez-Gomez, Robert Carver, Tapio Schneider, John Anderson, Fei Sha, and Leonardo Zepeda-Núñez. We thank Lizao Li and Stephan Hoyer for productive discussions, Daniel Worrall and John Platt for helpful feedback on the manuscript, and Tyler Russell for managing data acquisition and operational processes. 
+
+ Labels:
+
+ Climate & Sustainability 
+
+ Generative AI 
+
+ Quick links
+
+ Paper 
+
+ GenFocal GitHub 
+
+ Share 
+
+ Copy link 
+
+ ×
+
+ Other posts of interest
+
+ December 8, 2026
+
+ Global models, local rivers: our flood forecasting pilot with the WMO
+
+ Climate & Sustainability
+
+ · 
+
+ Earth AI
+
+ · 
+
+ Machine Intelligence
+
+ · 
+
+ Open Source Models & Datasets
+
+ December 3, 2026
+
+ Introducing MedGemma 2: Our most capable open model for health AI developers
+
+ Generative AI
+
+ · 
+
+ Health & Bioscience
+
+ · 
+
+ Machine Intelligence
+
+ November 25, 2026
+
+ Verifiable Social Reasoning for LLM Assistants
+
+ Generative AI
+
+ · 
+
+ Human-Computer Interaction and Visualization
+
+ · 
+
+ Machine Intelligence
+
+ · 
+
+ Natural Language Processing
+
+ × 
+ ❮ 
+ ❯ 
+
+ Seven-day evolution of a synthetic North Atlantic hurricane generated by GenFocal from a free-running 2010–2019 climate simulation ( left ) alongside a comparable historical storm in ERA5 reanalysis (Hurricane Earl, right ). Because the chaotic climate simulation evolves on its own timeline, the two storms are distinct events on different dates; even so, from coarse daily inputs alone, GenFocal produces a Category 2 hurricane whose eye, eyewall wind field, track, and intensity closely resemble observed storms like Earl. 
+
+ Projected warming (2020–2080) of the hottest 10% of summer days across five Western US cities (1 K = 1 °C). GenFocal (green) matches coastal moderation in San Diego and sharp inland warming seen in physics-based WRF runs, unlike BCSD (blue) and STAR-ESDM (red). 
+
+ Summer (2010–2019) contiguous US compound heat evaluation against ERA5 observations (a–c) across 99th-percentile heat index, concurrent temperature (T₂) and humidity (q₂) tail dependence, and annual five-day “extreme caution” heat streaks. Lower rows show estimation bias and mean absolute error (m.a.e.) for GenFocal (d–f), BCSD (g–i), and STAR-ESDM (j–l). 
+
+ Summer (2010–2019) spatial correlations of afternoon heat index (a–d) and 10-meter wind speed (e–h) relative to San Francisco (star) across ERA5 reanalysis, GenFocal, BCSD, and STAR-ESDM, with insets reporting spatial correlation error (s.c.e.). GenFocal captures how coastal sea breezes and topography decouple San Francisco from inland California heat spikes, whereas statistical baselines smear correlations smoothly across the Coast Ranges. 
+
+ GenFocal maps coarse daily climate simulations (Y, ~150 km) to 2-hourly regional weather sequences (X, ~25 km) by aligning unpaired coarse distributions with a rectified flow model and sampling fine-scale spatiotemporal details with a conditional diffusion model. 
+
+ GenFocal increases the resolution of a large ensemble of climate projections (LENS2, top ), revealing the evolution of tropical cyclones not resolved by the original coarse data ( middle ). The number and tracks of North Atlantic tropical cyclones simulated by GenFocal closely follow historical data over the period 2010–2019 ( bottom ). 
+
+ Surface wind speed from August 21 to 31, 2005, spanning eight days before to two days after Hurricane Katrina's Gulf Coast landfall . Historical ERA5 reanalysis ( left ; circle tracking Katrina) resolves Katrina's Bahamas genesis, whereas a free-running CESM2-LENS2 climate simulation (~150 km, daily mean, right ) on the same calendar dates follows an independent, smoothed weather timeline with no Gulf hurricane. 
+
+ Follow us
+
+ Explore our other initiatives
+
+ Google AI
+
+ Discover how Google AI is committed to enriching knowledge and solving complex challenges 
+
+ Products
+
+ Build
+
+ Research
+
+ Responsibility
+
+ Societal Impact
+
+ About
+
+ Google Cloud
+
+ High-performance infrastructure for cloud computing, data analytics & machine learning 
+
+ Overview
+
+ Solutions
+
+ Products
+
+ Pricing
+
+ Resources
+
+ Google DeepMind
+
+ Our mission is to build AI responsibly to benefit humanity 
+
+ Models
+
+ Research
+
+ Science
+
+ About
+
+ Google Labs
+
+ Explore the future of AI responsibly with Google Labs 
+
+ About
+
+ Experiments
+
+ Stay connected
+
+ About Google 
+
+ Google Products 
+
+ Privacy 
+
+ Terms 
+
+ Cookies management controls
+
+ ×

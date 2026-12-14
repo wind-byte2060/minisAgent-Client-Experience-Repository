@@ -1,0 +1,450 @@
+=== ai-generated-synthetic-neurons-speed-up-brain-mapping.html ===
+AI-generated synthetic neurons speed up brain mapping 
+
+ Skip to main content 
+
+ Explore our many areas of focus
+
+ Explore all research areas
+
+ Applied AI & sciences
+
+ Earth AI
+
+ Health AI
+
+ Science AI
+
+ Sustainability & crisis resilience
+
+ Foundational ML & algorithms
+
+ Algorithms & theory
+
+ Information retrieval
+
+ Machine intelligence
+
+ Machine perception
+
+ Natural language processing
+
+ People, systems & quantum AI
+
+ Human-computer interaction and visualization
+
+ Networking
+
+ Quantum AI
+
+ Responsible AI
+
+ Anti abuse
+
+ Software engineering
+
+ Software systems
+
+ Learn More
+
+ Publications
+
+ Projects
+
+ Building a collaborative ecosystem
+
+ Datasets
+
+ Access high-quality datasets to accelerate your research.
+
+ Tools & services
+
+ Explore our latest AI models and products.
+
+ Open source
+
+ Discover open-source code and collaborate with the community.
+
+ Try Deep Review
+
+ Get detailed AI feedback on complex documents
+
+ Shaping the future together
+
+ See all programs
+
+ Faculty programs
+
+ Participating in the academic research community through meaningful engagement with university faculty.
+
+ Student programs
+
+ Supporting the next generation of researchers through a wide range of programming.
+
+ R&D programs
+
+ Collaborating with industry and academic experts to support foundational science and innovation.
+
+ Locations
+
+ Find your place in our global offices and research labs.
+
+ Translating discovery into real-world impact
+
+ People
+
+ Our researchers drive advancements in computer science through both fundamental and applied research.
+
+ Teams
+
+ Collaborative groups tackling the world's most challenging AI problems.
+
+ Research 
+
+ Explore our many areas of focus
+
+ Explore all research areas
+
+ Applied AI & sciences
+
+ Earth AI
+
+ Health AI
+
+ Science AI
+
+ Sustainability & crisis resilience
+
+ Foundational ML & algorithms
+
+ Algorithms & theory
+
+ Information retrieval
+
+ Machine intelligence
+
+ Machine perception
+
+ Natural language processing
+
+ People, systems & quantum AI
+
+ Human-computer interaction and visualization
+
+ Networking
+
+ Quantum AI
+
+ Responsible AI
+
+ Anti abuse
+
+ Software engineering
+
+ Software systems
+
+ Learn More
+
+ Publications
+
+ Projects
+
+ Resources 
+
+ Building a collaborative ecosystem
+
+ Datasets
+
+ Access high-quality datasets to accelerate your research.
+
+ Tools & services
+
+ Explore our latest AI models and products.
+
+ Open source
+
+ Discover open-source code and collaborate with the community.
+
+ Try Deep Review
+
+ Get detailed AI feedback on complex documents
+
+ Conferences & events
+
+ Careers 
+
+ Shaping the future together
+
+ See all programs
+
+ Faculty programs
+
+ Participating in the academic research community through meaningful engagement with university faculty.
+
+ Student programs
+
+ Supporting the next generation of researchers through a wide range of programming.
+
+ R&D programs
+
+ Collaborating with industry and academic experts to support foundational science and innovation.
+
+ Locations
+
+ Find your place in our global offices and research labs.
+
+ Blog
+
+ About 
+
+ Translating discovery into real-world impact
+
+ People
+
+ Our researchers drive advancements in computer science through both fundamental and applied research.
+
+ Teams
+
+ Collaborative groups tackling the world's most challenging AI problems.
+
+ Google 
+
+ Research 
+
+ Google AI
+
+ Learn about all our AI
+
+ Google DeepMind
+
+ Explore the frontier of AI
+
+ Google Labs
+
+ Try our AI experiments
+
+ Research
+
+ Resources
+
+ Conferences & events
+
+ Careers
+
+ Blog
+
+ About
+
+ Search 
+
+ play silent looping video 
+ pause silent looping video 
+
+ unmute video 
+ mute video 
+
+ Home 
+
+ Blog 
+
+ AI-generated synthetic neurons speed up brain mapping
+
+ April 16, 2026
+ Michał Januszewski, Research Scientist, and Franz Rieger, Student Researcher, Google Research
+
+ Generating synthetic neuron geometries helps AI learn to better classify neurons by their shape, speeding up future brain map reconstructions.
+
+ Quick links
+
+ Paper 
+
+ MoGen model 
+
+ Connectomics website 
+
+ Share 
+
+ Copy link 
+
+ ×
+
+ Using computers to create full wiring maps of complex brains is enabling a new era of neuroscience. A recently released map of the complete male fruit fly brain and central nervous system provides a foundational resource for studying how the brain responds to stimuli and controls the body.
+ But reconstructing the entire brains of mammals, and certainly of humans, remains far out of reach. The fruit fly brain map, with 166,000 neurons, represents years of work by AI-enabled computers and human experts. A complete mouse brain is a thousand times larger, and a human brain is a thousand times larger than that.
+ Google Research is developing AI techniques to tackle larger brain mapping projects by speeding up the identification, classification, and visualization of neurons. With our partners, we’ve also mapped fragments of a zebra finch brain, a whole larval zebrafish brain, and a small fragment of the human brain , and we recently launched an effort to map a small section of mouse brain . Our new paper “ MoGen: Detailed neuronal morphology generation via point cloud flow matching ”, to be presented at ICLR 2026 , uses synthetic neural shapes to improve AI reconstruction models.
+ Enhancing the training data with synthetic examples from the Neuronal Morphology Generation model, or MoGen, delivers a 4.4% reduction in reconstruction errors and suggests directions for further improvements. While a 4.4% error improvement might sound modest, at the large scale of a complete mouse brain, this translates to 157 person-years of manual proofreading saved.
+ This adds to the Google Research Connectomics team’s growing list of foundational tools to advance modern neuroscience, developed over more than a decade of collaborative brain science research.
+
+ play silent looping video 
+ pause silent looping video 
+
+ unmute video 
+ mute video 
+
+ This animation of synthetic neurons created by MoGen shows how the initial point clouds gradually approach a realistic neural shape. Here, MoGen was trained to simulate mouse neurons. Using MoGen’s synthetic neurons to train an AI model reduces errors in brain reconstructions. 
+
+ Connectomics: Wiring maps of the brain
+ The field of connectomics reconstructs brain cells, or neurons, to create wiring maps of the brain. The process begins by imaging thin slices of brain tissue and then stacking, aligning, and segmenting them so the 2D images become 3D neurons. While the first complete brain map for the worm used painstaking manual methods over 16 years, current efforts accelerate this process using digital imaging and computers.
+ Our team in Google Research uses AI models to help turn microscope images into accurate 3D neuron shapes. Output from our AI model is proofread and annotated by human experts. This last verification step remains the most time-consuming, and a key hurdle to producing more ambitious brain maps.
+
+ A diversity of neural shapes
+ Most cells in the body are shaped roughly like a sphere. Biological neurons, however, come in a dizzying variety of spindly shapes. Neurons send out signals along a main projection, known as an axon , which is typically long and thin, and can curl, twist or branch. Neurons receive signals through a network of branching extensions known as dendrites , which often feature shorter protrusions known as dendritic spines. Each neuron also forms many synapses , specialized junctions where electrical or chemical signals can leap from one neuron to another.
+ This intricate geometry relates to biological function and is a key challenge of connectomics. Our most recent AI reconstruction model, PATHFINDER , begins by identifying neurite segments, or subsections of a neuron. It then combines these segments to create a full neuron. Irregularities in the microscopy data can result in “split errors”, meaning two neurites that should be connected are instead separated, or merge errors , meaning two unrelated neurites are combined. These are significant errors that proofreaders — typically researchers, graduate students or technical specialists — must correct by hand.
+
+ Training AI on synthetic neurons
+ We hypothesized that more training data, even synthetic data, would improve PATHFINDER’s performance. Synthesized training data has been successful in other fields, including natural language processing , image generation , and autonomous driving .
+ To test this, we created MoGen, short for Neuronal Morphology Generation. We taught an AI model, specifically the PointInfinity point cloud flow matching model, to gradually transform a random cloud of 3D points into realistic 3D neuronal shapes. Using mouse cortex tissue reconstructions that were previously human-verified, we trained MoGen with 1,795 axons by sampling points from their surfaces. We verified MoGen’s simulated output as realistic by asking human experts to classify a set of neurites that were a mix of real and simulated.
+
+ play silent looping video 
+ pause silent looping video 
+
+ unmute video 
+ mute video 
+
+ These rotating neurite fragments were generated by MoGen. The AI-generated shapes are similar to real mouse neurites, including bending, twisting, thickening and branching. Human experts were unable to distinguish between the real and AI-generated fragments. 
+
+ We then added millions of these synthetic shapes into our PATHFINDER training pipeline.
+
+ Results: Measurable improvement on the current state of the art
+ Using a PATHFINDER model trained with 10% simulated data from MoGen reduced the error rate on reconstructing the reserved mouse axons by 4.4%, driven primarily by a reduction in the merge error rate. Doing so reduces the need for manual correction by human experts. This marks the first time a modern generative AI approach has been used to advance the current best method in connectomic reconstruction.
+ While this might look like a marginal improvement, it is equivalent to saving a single expert 157 years of manual work at the scale of a complete mouse brain .
+
+ Looking ahead
+ This initial result suggests other potential improvements along similar lines. We can direct MoGen to generate particular types of neurons by tuning the length, spatial extent, branching and other measures. This study generated a random assortment of shapes, but in the future we could focus on geometries that are especially prone to reconstruction errors. While this study focused on the mouse, since different species have distinct neuron shapes, we also trained versions of MoGen on zebra finch and fruit fly neurons. We’re also exploring using the simulated neurons to create synthetic electron microscope images that provide more training data earlier in the reconstruction pipeline.
+ We have released MoGen as an open-source model , together with its species-specific trained models, as a resource for the community to build on. We believe that more of these types of innovations will be needed to tackle the immense scale and complexity of upcoming connectomics projects, including mapping the complete mouse brain.
+
+ Acknowledgments
+ We thank our academic collaborators in the Hess lab at HHMI Janelia, and acknowledge contributions from the Connectomics Team at Google. Thanks to Lizzie Dorfman, Michael Brenner, John Platt, and Yossi Matias for their support, coordination and leadership. 
+
+ Labels:
+
+ General Science 
+
+ Health & Bioscience 
+
+ Machine Intelligence 
+
+ Quick links
+
+ Paper 
+
+ MoGen model 
+
+ Connectomics website 
+
+ Share 
+
+ Copy link 
+
+ ×
+
+ Other posts of interest
+
+ December 11, 2026
+
+ 10 years: From a landmark paper to one million AI eye screenings
+
+ Health & Bioscience
+
+ · 
+
+ Machine Intelligence
+
+ December 8, 2026
+
+ Global models, local rivers: our flood forecasting pilot with the WMO
+
+ Climate & Sustainability
+
+ · 
+
+ Earth AI
+
+ · 
+
+ Machine Intelligence
+
+ · 
+
+ Open Source Models & Datasets
+
+ December 4, 2026
+
+ Commitment tuning: Training reasoning models without annotated rationales
+
+ General Science
+
+ · 
+
+ Machine Intelligence
+
+ · 
+
+ Natural Language Processing
+
+ Follow us
+
+ Explore our other initiatives
+
+ Google AI
+
+ Discover how Google AI is committed to enriching knowledge and solving complex challenges 
+
+ Products
+
+ Build
+
+ Research
+
+ Responsibility
+
+ Societal Impact
+
+ About
+
+ Google Cloud
+
+ High-performance infrastructure for cloud computing, data analytics & machine learning 
+
+ Overview
+
+ Solutions
+
+ Products
+
+ Pricing
+
+ Resources
+
+ Google DeepMind
+
+ Our mission is to build AI responsibly to benefit humanity 
+
+ Models
+
+ Research
+
+ Science
+
+ About
+
+ Google Labs
+
+ Explore the future of AI responsibly with Google Labs 
+
+ About
+
+ Experiments
+
+ Stay connected
+
+ About Google 
+
+ Google Products 
+
+ Privacy 
+
+ Terms 
+
+ Cookies management controls
+
+ ×
