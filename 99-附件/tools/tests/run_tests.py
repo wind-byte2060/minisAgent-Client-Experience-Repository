@@ -308,10 +308,53 @@ def t_fail_closed():
         rc, out = sh([sys.executable, p, "/tmp"])
         check(f"{tool} 错根 exit≠0", rc != 0, f"rc={rc}\n{out}")
 
+def t_gap_scan():
+    """断层扫描：三类真断层必须抓，四类已知非断层必须不抓（双面同测）。"""
+    # ---- 负例 1：有文件但索引未登记 ----
+    root = tempfile.mkdtemp(prefix="kv_gap_"); base_vault(root)
+    write(root, "02-通用方法论/已登记方法.md", fm("type: methodology\nupdated: 2026-12-13\ntags: [methodology]") + "\n## 1. 甲\n正文\n")
+    write(root, "02-通用方法论/漏登记方法.md", fm("type: methodology\nupdated: 2026-12-13\ntags: [methodology]") + "\n## 1. 乙\n正文\n")
+    r = sh([sys.executable, os.path.join(TOOLS, "gap_scan.py"), root])
+    check("gap_scan 抓未登记文件", "有文件但未登记" in r[1] and r[0] == 1, r[1])
+
+    # ---- 负例 2：章节缺号 ----
+    root = tempfile.mkdtemp(prefix="kv_gap_"); base_vault(root)
+    write(root, "02-通用方法论/缺号方法.md",
+          fm("type: methodology\nupdated: 2026-12-13\ntags: [methodology]") + "\n## 1. 一\nA\n## 2. 二\nB\n## 4. 四\nC\n")
+    write(root, "02-通用方法论/通用方法论索引.md", "# 索引\n\n- [[02-通用方法论/缺号方法|缺号方法]] — x\n")
+    r = sh([sys.executable, os.path.join(TOOLS, "gap_scan.py"), root])
+    check("gap_scan 抓章节缺号", "编号缺号" in r[1] and "[3]" in r[1], r[1])
+
+    # ---- 负例 3：锚点越界 ----
+    root = tempfile.mkdtemp(prefix="kv_gap_"); base_vault(root)
+    write(root, "02-通用方法论/两条规则.md",
+          fm("type: methodology\nupdated: 2026-12-13\ntags: [methodology]") + "\n## 1. 一\nA\n## 2. 二\nB\n")
+    write(root, "02-通用方法论/通用方法论索引.md", "# 索引\n\n- [[02-通用方法论/两条规则|两条规则]] — x\n")
+    write(root, "06-案例沉淀/越界案例.md",
+          fm("type: case\nkind: lesson\nupdated: 2026-12-13\ntags: [case]") + "\n见 [[两条规则#规则 9]]\n")
+    r = sh([sys.executable, os.path.join(TOOLS, "gap_scan.py"), root])
+    check("gap_scan 抓锚点越界", "锚点越界" in r[1], r[1])
+
+    # ---- 正例：全登记 + 占位符 + 列表登记 都不该抓 ----
+    root = tempfile.mkdtemp(prefix="kv_gap_"); base_vault(root)
+    write(root, "02-通用方法论/甲.md", fm("type: methodology\nupdated: 2026-12-13\ntags: [methodology]") + "\n## 1. 一\nA\n")
+    write(root, "02-通用方法论/乙.md", fm("type: methodology\nupdated: 2026-12-13\ntags: [methodology]") + "\n## 1. 一\nA\n")
+    write(root, "02-通用方法论/通用方法论索引.md",
+          "# 索引\n\n- [[02-通用方法论/甲|甲]] — x\n- [[02-通用方法论/乙|乙]] — y\n- 新件从 `[[文件名]]` 起步\n")
+    r = sh([sys.executable, os.path.join(TOOLS, "gap_scan.py"), root])
+    check("gap_scan 不误报（列表登记/占位符）", r[0] == 0 and "未登记" not in r[1], r[1])
+
+    # ---- 正例：维护纪律 §6/§8/§10 历史空号不判缺号 ----
+    root = tempfile.mkdtemp(prefix="kv_gap_"); base_vault(root)
+    write(root, "00-首页/维护纪律.md",
+          fm("type: index\nupdated: 2026-12-13\ntags: [index]") + "\n## 1. 一\nA\n## 2. 二\nB\n## 3. 三\nC\n## 5. 五\nE\n## 7. 七\nG\n## 9. 九\nI\n")
+    r = sh([sys.executable, os.path.join(TOOLS, "gap_scan.py"), root])
+    check("gap_scan 白名单 §6/§8/§10", "缺 [6" not in r[1] and "缺 [6, 8, 10]" not in r[1], r[1])
+
 def main():
     print(f"tools dir: {TOOLS}")
     for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
-               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed):
+               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan):
         fn()
     print()
     if FAILED:

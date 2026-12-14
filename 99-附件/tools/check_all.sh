@@ -149,6 +149,16 @@ if [ -f "$TOOLS/violation_stats.py" ]; then
   else row "违规反馈" PASS "$VSUM"; fi
 fi
 
+# ---- 15. 断层扫描（结构不连续性：编号缺号/锚点越界/索引双向/案例计数；D 类日期断档为 INFO 不判定）----
+if [ -f "$TOOLS/gap_scan.py" ]; then
+  GOUT=$($PY "$TOOLS/gap_scan.py" "$ROOT" 2>&1); RC=$?
+  if [ $RC -eq 0 ]; then
+    row "断层扫描" PASS "无阻断断层（A/B/C/E 全清，D 类日期断档仅 INFO）"
+  else
+    row "断层扫描" FAIL "$(echo "$GOUT" | rg '^\[' | head -3 | tr '\n' ';')"
+  fi
+fi
+
 # ---- 11. 三仓工具同步（仅 canonical 仓跑）----
 if [ -f "$TOOLS/generate_graph.py" ] && [ -f "$TOOLS/sync_tools.py" ]; then
   OUT=$($PY "$TOOLS/sync_tools.py" --check --quiet 2>&1); RC=$?

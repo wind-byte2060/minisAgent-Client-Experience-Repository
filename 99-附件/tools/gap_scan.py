@@ -152,6 +152,8 @@ if os.path.exists(case_idx):
         issues["E 案例索引计数"].append(f"索引行 {rows} vs 实际文件 {real}（差 {real-rows}）")
 
 # ---------- 输出 ----------
+BLOCKING = {k: v for k, v in issues.items() if "(INFO)" not in k}
+
 if not issues:
     print("无断层：A 编号连续 / B 锚点未越界 / C 索引双向对账平 / D 无日期断档 / E 案例计数齐")
 else:
@@ -161,3 +163,6 @@ else:
             print("   ", line)
         if len(issues[k]) > 12:
             print(f"    … 另 {len(issues[k])-12} 处")
+
+# 阻断项才影响退出码：D 类日期断档是 INFO，不判定层
+sys.exit(1 if BLOCKING else 0)
