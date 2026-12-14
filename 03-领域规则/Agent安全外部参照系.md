@@ -60,5 +60,6 @@ tags: [domain, security, agent, llm, threat-model, benchmark]
 - 事实（实抓，2026-12-13）：OWASP 官方**并行保留多版本**，2026 版在独立页 `https://genai.owasp.org/top-10-for-llm-applications-2026/`（HTTP 200），条目为：
   `LLM01 提示注入 / LLM02 敏感信息泄露 / LLM03 过度代理 / LLM04 供应链 / LLM05 数据与模型投毒 / LLM06 无界消耗 / LLM07 错误信息 / LLM08 隐藏上下文暴露 / LLM09 向量与嵌入弱点 / LLM10 不当输出处理`。
 - 2025 版（`https://genai.owasp.org/llm-top-10/`，同日 HTTP 200）条目为：`LLM01 提示注入 / LLM02 敏感信息泄露 / LLM03 供应链 / LLM04 数据与模型投毒 / LLM05 不当输出处理 / LLM06 过度代理 / LLM07 系统提示泄露 / LLM08 向量与嵌入弱点 / LLM09 错误信息 / LLM10 无界消耗`。
+- 〔2026-12-13 二次复核（03 层全量核查批）〕两页重抓均 200，**2026 版编号逐条对上**：`https://genai.owasp.org/top-10-for-llm-applications-2026/` 页面实抓序列 = LLM01 Prompt Injection / LLM02 Sensitive Information Disclosure / LLM03 Excessive Agency / LLM04 Supply Chain / LLM05 Data and Model Poisoning / LLM06 Unbounded Consumption —— 与前文枚举前 6 位完全一致。本条自 12-13 撤销「原文 8/10 错」的错判后，判定维持不变，本次为**独立二次确认**（同一结论两次抓取吻合，非单点证据）。
 - 结论：本文件**原文「2026 版 + LLM03 过度代理」是对的**。上一轮判「原文 8/10 错」，是因为我只抓了 `/llm-top-10/` 这个默认入口（它展示 2025 列表），把「默认入口当前内容」当成了「官方当前版本」，漏了导航里的 "LLM Top 10 for 2026" 独立页。
 - 处置：原文保留（判例现场）；本条为撤销；今后引用一律带**版本页 URL + 版本号**，两个版本不得混引。

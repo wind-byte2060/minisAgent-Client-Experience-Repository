@@ -49,6 +49,7 @@ tags: [domain, llm, agent, system-prompt, tool-design, reference]
 - **CL4R1T4S**：远端 head 仍 = `93a5847`（2026-11-09 停推，23 天无新 commit），本地快照与线上**零漂移**，继续可用。
 - **phistory.cc**：⚠ 快照（2026-12-01，1985 版）后已新增 **11 版**（15 agent / 24 variant 数不变，总版本 1985→1996）——claude-code 2.1.332→2.1.334、grok 1.0.92→1.0.97、antigravity/omp/openclaw 各 +1~2。引用「演进节奏 / 某设计点是否稳定实践」前**须现抓 manifest 核最新版**，不得直接用 12-01 快照下跨日结论（→ 规则 4/5 时效段，本条为其实例触发）。
 - 复核口径：以上为 2026-12-03 子代理 + 主 Agent 独立复核（GitHub API / phistory.cc 首页），仅记事实，未改快照。
+- **〔2026-12-13 二次复核〕抓法仍成立，规模已继续增长**：`https://phistory.cc/` 需浏览器 UA（无 UA 返回 301），首页 HTML `<script id="manifest">` 内嵌 JSON（`json.loads` 实测长度 3.27 MB，键 `agents`/`count`）；`agents` 为列表，**15 个 agent**，`count = 2073`（12-03 记 1996 → 十日增 77 版）。**结论：抓取方法不变，规模数字只作快照指针，引用时现查**——本条不追更新数字到正文其他位置。
 
 ## 边界
 - 单条提示词/工具的技术解读仍走 02 层方法（[[面向Agent的工具设计纪律]] 等），本文件只服务「外部设计实例借鉴」这一子域。

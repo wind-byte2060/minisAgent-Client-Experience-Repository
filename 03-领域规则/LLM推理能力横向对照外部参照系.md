@@ -14,6 +14,13 @@ tags: [domain, llm, reasoning, cross-vendor, reference]
 > **与同域 03 层关系**：[[LLM系统设计外部借鉴源]] 管提示词/工具设计面（借鉴模式），[[LLM训练与系统侧外部参照系]] 管训练/系统原理面（对照 CS336），本文件管**推理能力接口与控制结构面**（对照模式，厂商官方文档为主源）；可迁移控制结构（删厂商名仍成立）抽到 [[推理能力控制结构纪律]]（02 层）。
 > **可信度分档**（→ [[信息源分级与核验]]）：官方文档档=OpenAI/Anthropic/xAI/DeepSeek/Kimi/StepFun/智谱 API 文档；厂商主张档（不升独立验证）=Qwen3 报告/Manus 博客/Cognition 博客。各条带档位+获取时间。
 
+## 12-13 复核：时效边界（机制可核，型号不可核）
+
+- **原文存档已不存在**：本文件 sources 声明的 `workspace vendor-research/` 原文存档不在机（`/var/minis/workspace` 仅 3 项）。故 12-06 的逐条断言**无原件可回溯**，只能对**现网官方文档**核机制层。
+- **核过且一致（机制层）**：OpenAI 官方 reasoning 指南现网原文「Supported values are model-dependent and can include `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`」——与本文「8 档、取值模型依赖」完全一致（2026-12-13 抓 `platform.openai.com/docs/guides/reasoning`）。Anthropic 现网原文「Extended thinking (`thinking.type: "enabled"` with `budget_tokens`) is deprecated … returning a 400 error」「Recommended alternative: Adaptive thinking」——与本文「budget_tokens 弃用、400 硬拒、effort 成主旋钮」方向一致（2026-12-13 抓 `docs.anthropic.com/.../extended-thinking`）。
+- **不可核（型号专属断言）**：本文正文多处断言挂在具体型号上——`Claude 5 系` / `Opus 5` / `Sonnet 5.5` / `GPT-6.2 Astra/Sol` / `grok-4.3~4.7`。**这些型号无法跨会话核验**：现网文档指向的是「4.7 及以后」这类**版本序**表述，而非这些代号。分档说明：**官方现行口径只给到「Claude 4.7 and later」「Opus 4.5」一类版本序，本文的 5 系代号属抓取时点的产品名，无法用现网证实或证伪，故标「型号口径待定」，不据此改正文（append-only）。**
+- **使用约束（新增）**：引用本文的型号级断言时，**先确认该型号当前是否存在**；机制层（档位取值依赖模型、budget_tokens 已弃用返回 400、effort 为软引导）可直接引，型号层须现查厂商文档。
+
 ## 厂商推理控制结构对照（各条=档位+来源文件+获取时间）
 
 ### 官方文档档
