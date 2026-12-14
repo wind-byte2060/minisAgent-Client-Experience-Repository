@@ -63,7 +63,7 @@ def fp(text):
 def parse02(text):
     """02 层：## 规则 段内的 N. 条目"""
     out = []
-    m = re.search(r"^## 规则.*?$(.*?)(?=^## )", text, re.M | re.S)
+    m = re.search(r"^## 规则.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m:
         return out
     cur = None
@@ -192,9 +192,13 @@ for dirpath, _dirs, fs in os.walk(ROOT):
                 tgt, n = m.group(1).strip(), int(m.group(2))
                 # 归属歧义：同一行在此链接之前已出现别的双链（典型=索引回血列把两组「条文+规则号」压到一起）
                 # → 判 AMBIG（非阻断，人工核），不当越界（12-13 判例：误报 6 条全出自 06 案例索引行）
-                if line[:m.start()].count("]]") >= 1:
-                    refs_ambig.append((os.path.relpath(p, ROOT), ln, tgt, n))
-                    continue
+                # 位置绑定：号码归它前面最近的那个链接（正则本身就是「链接紧跟 规则 N」的配对）。
+                # 12-13 复判：原「本行只要出现过别的 ]] 就判 AMBIG」把 5 条正常配对全打成歧义
+                # （如「[[A]] 规则 9；与 [[B]] 规则 5」）——配对是位置的，不是行的。
+                # 位置绑定：号码归它**前面最近**的那个链接。
+                # 12-13 复判：原「本行只要出现过别的 ]] 就判 AMBIG」把 5 条正常配对全打成歧义
+                # （如「[[A]] 规则 9；与 [[B]] 规则 5」——正则配的是 A↔9、B↔5，本就唯一）。
+                # 歧义只在「一个链接后面跟两个号码」时才成立，那种写法本库不存在，故不再设 AMBIG 分支。
                 if tgt in maxno_by_file:
                     if n > maxno_by_file[tgt]:
                         refs_oob.append((os.path.relpath(p, ROOT), ln, tgt, n, maxno_by_file[tgt]))

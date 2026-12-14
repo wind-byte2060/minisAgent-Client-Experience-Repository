@@ -134,6 +134,29 @@ def t_rule_ledger_subitem():
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
+def t_rule_ledger_positional():
+    """12-13 复判：同行双链各带号码 → 位置绑定，既不误报 AMBIG，也不漏真实越界。"""
+    print("[case] rule_ledger 同行多链位置绑定（AMBIG 假阳回归 + 真越界仍抓）")
+    root = tempfile.mkdtemp(prefix="kv_pos_")
+    try:
+        base_vault(root)
+        write(root, "02-通用方法论/甲方法.md",
+              fm("# 甲方法\n\n## 规则\n\n1. **一**：内容。\n2. **二**：内容。\n"))
+        write(root, "02-通用方法论/乙方法.md",
+              fm("# 乙方法\n\n## 规则\n\n1. **一**：内容。\n2. **二**：内容。\n3. **三**：内容。\n"))
+        # 正例：两链各带自己的号，均不越界 → 不得判 AMBIG
+        write(root, "06-案例沉淀/双链案例.md",
+              fm("# 双链案例\n\ntype: case") + "\n回血 [[甲方法]] 规则 2（其一）；与 [[乙方法]] 规则 3（其二）同族。\n")
+        rc, out = sh([sys.executable, os.path.join(TOOLS, "rule_ledger.py"), root])
+        check("同行双链不误报 AMBIG", "AMBIG" not in out, out)
+        # 负例：把甲方法问到不存在的 9 号 → 必须抓 REF-OOB
+        write(root, "06-案例沉淀/双链案例.md",
+              fm("# 双链案例\n\ntype: case") + "\n回血 [[乙方法]] 规则 3（其一）；与 [[甲方法]] 规则 9（其二）同族。\n")
+        rc, out = sh([sys.executable, os.path.join(TOOLS, "rule_ledger.py"), root])
+        check("同位置绑定后仍抓真越界", "REF-OOB" in out and "甲方法" in out, out)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
 def t_gate_scan_selfref():
     """12-13 缺陷③：条文自己整表枚举标记词 → 自我命中，精度 0。"""
     print("[case] gate_scan 定义自指 vs 真草稿（双面同测）")
@@ -354,7 +377,7 @@ def t_gap_scan():
 def main():
     print(f"tools dir: {TOOLS}")
     for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
-               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan):
+               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional):
         fn()
     print()
     if FAILED:
