@@ -313,6 +313,20 @@ def t_rule_router():
         check("阈值门：真命中仍 exit 0", rc5 == 0 and "Android" in out5, out5)
         rc7, out7 = sh([sys.executable, tc, "match", "", "--root", root])
         check("空查询 exit 3", rc7 == 3, out7)
+        # 12-15 v3：extraction 类不进路由面（「上次的产物」不是可复用判例）+ 结果带 规则/案例 标注
+        write(root, "06-案例沉淀/Agent教训/外部抽取-样本.md",
+              "---\ntype: case\nkind: extraction\ndate: 2026-12-13\nupdated: 2026-12-13\nstatus: active\n"
+              "tags: [case]\nsources: 夹具\n---\n# 外部抽取-样本\n## 摘要\n手机存储删不掉的文件 抽取件。\n")
+        rc8, out8 = sh([sys.executable, tc, "match", "手机存储里的文件删不掉", "--root", root])
+        check("v3：extraction 不进路由面（不列 外部抽取-样本）", "外部抽取-样本" not in out8, out8)
+        first8 = [l for l in out8.splitlines() if l.strip().startswith("[1]")]
+        check("v3：命中行带 [规则]/[案例] 标注", bool(first8) and "[规则]" in first8[0], out8)
+        # 回血指针：真实 06 lesson 在命中时给出「→ 回血规则先读」
+        write(root, "06-案例沉淀/Agent教训/存储孤儿教训.md",
+              "---\ntype: case\nkind: lesson\ndate: 2026-12-13\nupdated: 2026-12-13\nstatus: active\n"
+              "tags: [case]\nsources: 夹具\n---\n# 存储孤儿教训\n## 摘要\n手机存储删不掉的文件 的正解见 [[换说法夹具]]。\n")
+        rc9, out9 = sh([sys.executable, tc, "match", "手机存储里的文件删不掉", "--root", root, "--top", "9"])
+        check("v3：案例命中给出回血规则指针", "回血规则先读" in out9, out9)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

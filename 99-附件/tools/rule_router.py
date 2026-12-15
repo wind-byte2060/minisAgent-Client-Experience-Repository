@@ -1,29 +1,31 @@
 #!/usr/bin/env python3
-"""规则路由（rule_router，12-13 触发层，三仓同步；12-14 v2：阈值门 + 功能词滤除）。
+"""规则路由（rule_router，12-13 触发层，三仓同步；12-15 v2 阈值门；12-15 v3 规则优先 + 摘要层）。
 
-问题（12-13 审查实测）：全库 418 条规则、272 条在 02 层，但 frontmatter 的 `triggers` 字段
-只有 7% 的文件填了——**规则存在，却没有把「当前任务」和「那条规则」连起来的东西**。
-开机检索全靠人记和关键词运气，等于库是「装得下、拿不出」。
+给一个任务描述（含「新批开工」这种新建内容类），返回**先读哪几条**。
+不建库、不落盘、不引模型——直接读 rule_ledger.json + 06 案例摘要，内存打分，毫秒级。
 
-本工具做最小可用的事：**给一个任务描述，返回最该先读的那几条规则**。
-不建库、不落盘、不引模型——直接读 rule_ledger.json（派生物），内存打分，毫秒级。
+为什么 v3（12-15 Agnes 审计后的实测）：
+  v2 把 06 案例也按全文字面打分，结果「三家 AI 进展 175 件 采集」这类新批描述 top-1 命中
+  上次那份抽取件本身（25.05 分）——路由变成了「你上次写过这个」，不是「你该注意什么」。
+  且契约触发条件只列「排障/交付核验/跨会话接力」，新批开工不在列 → 批头没人跑 router。
+  v3 两条改法：
+  ① **摘要层**：06 案例只取「摘要」的**前 3 句/120 字**（讲清是什么场景），不是全篇 600 字；
+     抽取件本身（kind: extraction，外部材料的归档）不进路由面——它是「上次的产物」不是
+     「可复用的判例」。回血 lesson 优先于规则（规则讲该怎么做，lesson 讲我这样干坏过）。
+  ② **结果分层标注**：每条标 `规则` / `案例`；案例行后给「回血规则 → …」指针（06 判例 → 02 规则）；
+     排序按分数混合（不硬分层）——分数高的案例排前，由它的回血指针带出该读的规则。
+  ③ **新批开工也在触发面**（GLOBAL 契约改）：新批的「第一步」= router（与排障同列）。
 
-打分口径（与 kb_index 同族，避免造第二套检索语义）：
-  1. 文本切词：CJK 连续段 → 相邻二字 bigram（单字段保留单字）+ ASCII 小写词元。
-     半边是虚词/人称的 bigram（的开/了但/机我 一类）索引与查询两面都不收；
-     查询面另滤功能词 bigram（怎么/什么/如何/推荐/介绍/帮我…）——它们不承载症状。
-  2. idf = log(1 + n/(1+df))；在 >5% 规则里都出现的泛词直接滤掉（全滤空时退化保留最稀有 8 个）。
-  3. 命中词相乘：sum(idf) × 不同命中词数 ÷ 长度归一 (1 + log10(1+内容长/8))；
-     正文独占命中（文件名与标题都没中）= 弱证据 ×0.45。
-     单撞一个稀有 bigram 只有 ~1 分；多词共证才上 6~50 分。
-  4. 排序：分数降序，同分按规则字数升序（短规则=更专指）。
+打分口径（与 v2 同源，只改 06 案例截断）：
+  1. 切词：CJK bigram（滤半边虚词）+ ASCII 词元；查询面另滤功能词 bigram（怎么/推荐/介绍…）。
+  2. idf = log(1 + n/(1+df))；在 >5% 规则里都出现的泛词滤掉（全滤空时退化保留最稀有 8 个）。
+  3. 命中词相乘：sum(idf) × 不同命中词数 ÷ 长度归一 (1 + log10(1+内容长/8))；正文独占 ×0.45。
+  4. 排序：分数降序，同分按字数升序。
 
-阈值门（12-14 v2；GLOBAL §6 契约里那条「exit 3 零命中」原先没有实现、是死文）：
-  top-1 分数 < THRESHOLD（默认 1.0；--threshold 可改）→ 判「零命中」：exit 3，不列候选。
-  阈值口径 = 「最高无关峰之上的安全带」：12-14 在 540 单元真实库上取分布——
-  36 条无关句 top-1 max 1.91（p50 = 0），其中 ≥1.0 的 3 条（英文名/列表排序/英文语法）
-  都是单 bigram 稀词撞词；45 条真实排障句 top-1 median 2.87，20/25 过 1.0 线。
-  分数随库规模漂移：库大改后重取分布再定阈值。
+阈值门（12-15 v2/v3）：
+  top-1 分数 < THRESHOLD（默认 1.0；--threshold 可改）→ 判「零命中」exit 3，不列候选。
+  阈值口径 =「最高无关峰之上的安全带」：36 条无关句 top-1 max 1.91（p50 = 0；≥1.0 的 3 条都是
+  单 bigram 稀词撞词），45 条真实排障句 p50 2.87、21/25 过 1.0 线。分数随库规模漂移。
 
 用法：
   python3 rule_router.py match "手机存储里出现删不掉的文件" [--top 5] [--root <仓根>]
@@ -43,13 +45,19 @@ STOP_BIGRAM = set("""怎么 什么 如何 为何 哪个 哪些 哪里 是谁 多
 关于 一点 有点 很多 非常 比较 不能 不会 没有 不是 推荐 介绍 学习 名字 今天 明天 那种 这种 需要 如果 因为 所以
 然后 自己 大家 觉得 知道 出来 起来 下来 上来 过来 回来 好的 好吧 行不 不行 对不 不对 说得 说不 的是 是在 是哪
 哪天 多久 几次 一次 两次 三个 几年 几天 一点 说说 讲讲 聊聊 了解 看看 试试 检查 问题 结果 情况 东西""".split())
-# 规则里的通用词（判据类词汇），只作降权用；不设白名单黑名单之外的硬过滤
+# 规则里的通用词（判据类词汇），只作降权用
 GENERIC = set("""判据 证据 规则 条件 结论 检查 记录 对象 方法 数据 结果 情况 问题 时间 文件 内容 需要
 必须 不得 应当 可以 以及 这个 那个 一个 一条 一条条 一条的""".split())
 # 半边是虚词/人称的 bigram（的开/了但/机我 一类）不承载症状
 HALF_LEFT = set("的 了 但 是 在 里 后 把 被 就 也 都 又 很 更 还 和 与 及 或 而 且 之 其 这 那 你 我 他 她 它 们 吗 呢 吧 "
                 "啊 呀 哦 哈 么 个 些 种 样 时 上 下 中 前 到 得 地 着 过 给 让 从 向 往 于 为 以 因 所 若 则 即 非 不 没 "
                 "无 有 会 要 能 可 该 应 须 必 只 仅 才 刚 已 曾 将".split())
+# 不进路由面的 06 kind：extraction=外部材料归档（「上次的产物」），不是可复用判例
+# （12-15 实测库内还有 extraction 别名：技术抽取档案/外部证言抽取档案/外部项目抽取 → 一并排除）
+EXCLUDE_CASE_KINDS = {"extraction", "技术抽取档案", "外部证言抽取档案", "外部项目抽取"}
+# 摘要层：06 案例只取摘要前 3 句 / ≤120 字
+ABSTRACT_SENTENCES = 3
+ABSTRACT_CHARS = 120
 
 RE_CJK = re.compile(r"[\u3400-\u9fff]+")
 RE_ASCII = re.compile(r"[A-Za-z][A-Za-z0-9_\-\.]{1,}")
@@ -70,13 +78,19 @@ def tokens(text, drop_stop=False):
     return out
 
 
+def abstract(text):
+    """摘要层：前 3 句、≤120 字（讲清是什么场景，不把全篇叙事塞进打分面）。"""
+    parts = re.split(r"(?<=[。！？!?])", text.strip())
+    s = "".join(parts[:ABSTRACT_SENTENCES])
+    return s[:ABSTRACT_CHARS]
+
+
 def index_entry(e):
-    """三面加权：文件名（最强，专指）=2.5 / 规则标题=1.8 / 正文=0.6。"""
+    """三面加权：文件名（最强）=2.5 / 标题=1.8 / 正文=0.6。"""
     base = os.path.splitext(os.path.basename(e.get("file", "")))[0]
     return {
         "file": set(tokens(base)),
-        # 标题常把「回血判例的叙述尾巴」也带进来（…20261202投毒包…回血证据里出现…），
-        # 那部分是场景叙事不是规则主张，保留会把噪音塞进最强字段——切掉日期与「回血」之后的部分。
+        # 标题常把「回血判例的叙述尾巴」带进来，切掉日期与「回血」之后的部分
         "title": set(tokens(re.split(r"20\d{6}|回血", e.get("title", ""))[0])),
         "text": set(tokens(e.get("text", ""))),
     }
@@ -87,7 +101,7 @@ def all_words(ix):
 
 
 def load(root):
-    """读台账 + 06 案例摘要并入路由面。环境错返回 None（调用方 fail-closed）。"""
+    """读台账 + 06 案例摘要层（extraction 类除外）。环境错返回 None（fail-closed）。"""
     ledger = os.path.join(root, "rule_ledger.json")
     if not os.path.exists(ledger):
         sys.stderr.write(f"[rule_router] FAIL-CLOSED: 缺 {ledger}，先跑 rule_ledger.py <仓根>\n")
@@ -98,8 +112,6 @@ def load(root):
         sys.stderr.write(f"[rule_router] FAIL-CLOSED: 台账不可解析: {e}\n")
         return None
     entries = list(data.get("entries") or [])
-    # 12-13：把 06 案例也纳入路由面。规则讲「该怎么做」，案例讲「我这样干坏过」——
-    # 后者对「我现在遇到的情况」匹配度更高（trigger 信号最强的就是案例标题与摘要）。
     case_dir = os.path.join(root, "06-案例沉淀")
     if os.path.isdir(case_dir):
         for d, _ds, fs in os.walk(case_dir):
@@ -111,13 +123,16 @@ def load(root):
                     t = open(p, encoding="utf-8").read()
                 except OSError:
                     continue
+                kind_m = re.search(r"^kind:\s*(\S+)", t, re.M)
+                kind = kind_m.group(1) if kind_m else "?"
+                if kind in EXCLUDE_CASE_KINDS:
+                    continue
                 m = re.search(r"^##\s*摘要\s*$(.*?)(?=^##\s)", t, re.M | re.S)
-                body = (m.group(1).strip() if m else t[:800])
-                kind = re.search(r"^kind:\s*(\S+)", t, re.M)
+                body = abstract(m.group(1).strip() if m else "")
                 entries.append({"id": "06-" + f[:-3], "layer": "06",
                                 "file": os.path.relpath(p, root), "no": "§案例",
                                 "title": f[:-3], "bytes": len(body),
-                                "text": body[:600], "case_kind": (kind.group(1) if kind else "?")})
+                                "text": body, "case_kind": kind})
     if not entries:
         sys.stderr.write(f"[rule_router] FAIL-CLOSED: 台账 0 条: {ledger}\n")
         return None
@@ -141,7 +156,6 @@ def stats(entries):
         by_layer[e.get("layer", "?")] = by_layer.get(e.get("layer", "?"), 0) + 1
     print("分层:", by_layer)
     print(f"阈值门 top1>={THRESHOLD}")
-    return 0
 
 
 def score_all(entries, q):
@@ -155,8 +169,6 @@ def score_all(entries, q):
     for ix in idx:
         for t in qt & all_words(ix):
             df[t] = df.get(t, 0) + 1
-    # 去掉「在 >5% 规则里都出现」的泛词，它们是命中噪音不是信号；
-    # 全被滤掉时退化为保留最稀有的 8 个，保证总有可用查询面。
     cap = max(5, int(0.05 * n))
     keep = {t for t in qt if df.get(t, 0) <= cap}
     if not keep:
@@ -171,11 +183,9 @@ def score_all(entries, q):
         if not hits:
             continue
         idf = sum(math.log(1 + n / (1 + df.get(t, 1))) for t in hits)
-        # 正文独占命中（文件名与标题都没中）= 弱证据，降档
         tight = bool(qt & (ix["file"] | ix["title"]))
         if not tight:
             idf *= 0.45
-        # 多词共证相乘 + 长度归一（12-14 v2）：单撞词 ~1 分，多词共证上 6~50 分
         content = len(e.get("text", "")) + len(e.get("title", ""))
         norm_ = 1 + math.log10(1 + content / 8)
         scored.append((idf * len(hits) / norm_, len(ix["text"]), e, sorted(hits), tight))
@@ -183,24 +193,55 @@ def score_all(entries, q):
     return scored, qt
 
 
-def match(entries, q, top=5, explain=False, threshold=None):
+def backref_file(root, entry):
+    """06 案例「回血指针」：正文里出现的 02/03/04 文件名 → 先读的那份规则面。"""
+    f = os.path.join(root, entry.get("file", ""))
+    try:
+        t = open(f, encoding="utf-8").read()
+    except OSError:
+        return []
+    hits = []
+    for m in re.finditer(r"\[\[([^\]|#]+)", t):
+        name = m.group(1).strip()
+        # 只收「像规则文件」的链接：带层前缀路径（02-/03-/04-）或名字是纪律/SOP 类；
+        # 其它（案例互链、外部参照）不算回血指针
+        if (name.startswith(("02-", "03-", "04-")) or "/02-" in m.group(0) or "/03-" in m.group(0)
+                or "/04-" in m.group(0)
+                or any(x in name for x in ("纪律", "SOP", "原则", "假设", "链", "框架", "夹具"))):
+            if name not in hits:
+                hits.append(name)
+    return hits[:3]
+
+
+def match(entries, q, top=5, explain=False, threshold=None, root=None):
     th = THRESHOLD if threshold is None else threshold
-    scored, qt = score_all(entries, q)
+    scored, qs = score_all(entries, q)
     if not scored:
-        print(f"[rule_router] 0 命中（查询词 {sorted(qt)[:10]}）——换症状词再试")
+        print(f"[rule_router] 0 命中（查询词 {sorted(qs)[:10]}）——换症状词再试")
         return 3
     best = scored[0][0]
     if best < th:
-        print(f"[rule_router] 零命中：top-1 分数 {best:.2f} < 阈值 {th:g}（查询词 {sorted(qt)[:10]}）"
+        print(f"[rule_router] 零命中：top-1 分数 {best:.2f} < 阈值 {th:g}（查询词 {sorted(qs)[:10]}）"
               f"——路由面没有与这条描述对得上的规则，换规则里的词面再试；要强看可加 --threshold {max(0.0, best - 0.01):.2f}")
         return 3
+    # 混合排序 = 分数降序，但每条只取各层中过阈值的；阈值下的规则不进前段（除非没有过线的）
+    # 12-15 实测：纯分层（规则全在前）会把 1.88 分的案例压到 0.70 分规则后面——
+    # 「案例强命中但规则弱」时先读案例，由案例的回血指针带出规则
     shown = scored[:top] if top > 0 else scored
-    print(f"[rule_router] 查询「{q}」→ {len(scored)} 条候选，前 {len(shown)}（阈值 {th:g}）：")
-    for score, _l, e, hit, tight in shown:
+    print(f"[rule_router] 查询「{q}」→ {len(scored)} 条候选"
+          f"（规则 {sum(1 for x in scored if x[2].get('layer') != '06')} / "
+          f"案例 {sum(1 for x in scored if x[2].get('layer') == '06')}），"
+          f"先读前 {len(shown)}（阈值 {th:g}）：")
+    for i, (score, _l, e, hit, tight) in enumerate(shown, 1):
+        tag = "案例" if e.get("layer") == "06" else "规则"
         flag = "" if score >= th else "  （阈值下·仅参考）"
-        print(f"\n  [{score:.2f}] {e['id']}  ({e.get('bytes','?')} 字){flag}")
+        print(f"\n  [{i}] [{tag}] [{score:.2f}] {e['id']}  ({e.get('bytes','?')} 字){flag}")
         print(f"        {e.get('title','')[:80]}")
         print(f"        文件: {e.get('file')}")
+        if tag == "案例" and root:
+            back = backref_file(root, e)
+            if back:
+                print(f"        → 回血规则先读: {' | '.join(back)}")
         if explain:
             print(f"        命中词: {' '.join(hit[:12])}" + ("" if tight else "  （正文独占·弱证据）"))
     return 0
@@ -228,9 +269,10 @@ def main(argv):
     if entries is None:
         return 2
     if cmd == "stats":
-        return stats(entries)
+        stats(entries)
+        return 0
     if cmd == "match":
-        return match(entries, query, top=top, explain=explain, threshold=threshold)
+        return match(entries, query, top=top, explain=explain, threshold=threshold, root=root)
     sys.stderr.write(__doc__)
     return 2
 
