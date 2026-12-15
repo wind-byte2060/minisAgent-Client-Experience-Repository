@@ -37,3 +37,6 @@ kb.sqlite
 
 # 规则台账（派生生成物，源 = 02/03/04 条文；重跑 99-附件/tools/rule_ledger.py；同 libmeta/kb.sqlite 先例）
 rule_ledger.json
+
+# check_all WARN delta 基线（本机件，不入库；12-14 delta 面，重跑 check_all.sh 自动重建）
+.check_baseline/

@@ -279,22 +279,89 @@ def t_rule_router():
         write(root, "02-通用方法论/无关纪律.md",
               "---\ntype: methodology\nupdated: 2026-12-13\ntags: [x]\nsources: 夹具\n---\n"
               "## 规则\n\n1. **提交信息要写清动机**：正文说明为什么要改。\n\n## 边界\n无。\n")
+        # 阈值门负例用的弱候选：一句话「换说法」里有 1 个词面撞到它（分数 < 阈值），不该被当命中
+        write(root, "02-通用方法论/换说法夹具.md",
+              "---\ntype: methodology\nupdated: 2026-12-13\ntags: [x]\nsources: 夹具\n---\n"
+              "## 规则\n\n1. **重复表达**：同一意思换个措辞再写。\n\n## 边界\n无。\n")
         write(root, "rule_ledger.json",
               '{"entries": ['
               '{"id":"04-Android存储孤儿数据故障SOP#§触发","layer":"04",'
               '"file":"04-任务工作流/Android存储孤儿数据故障SOP.md","no":"§触发","title":"触发",'
               '"text":"触发。手机存储出现删不掉的文件、系统日志报 EACCES 权限拒绝时启用本 SOP。","bytes":48},'
               '{"id":"02-无关纪律#1","layer":"02","file":"02-通用方法论/无关纪律.md","no":"1",'
-              '"title":"提交信息要写清动机","text":"提交信息要写清动机：正文说明为什么要改。","bytes":24}'
+              '"title":"提交信息要写清动机","text":"提交信息要写清动机：正文说明为什么要改。","bytes":24},'
+              '{"id":"02-换说法夹具#1","layer":"02","file":"02-通用方法论/换说法夹具.md","no":"1",'
+              '"title":"重复表达","text":"重复表达。同一意思换个措辞再写。","bytes":18}'
               ']}')
         rc, out = sh([sys.executable, tc, "match", "手机存储里的文件删不掉 报 EACCES", "--root", root])
         check("exit 0 且有命中", rc == 0, out)
         first = [l for l in out.splitlines() if l.strip().startswith("[") and "rule_router" not in l]
         check("首条命中 Android SOP", bool(first) and "Android" in first[0], out)
+        # 阈值门负例的查询：只撞「换说法夹具」的正文，top-1 分数 < 1.0
+        rc_w, out_w = sh([sys.executable, tc, "match", "措辞", "--root", root])
+        check("阈值门：弱候选被拦 exit 3 且不列候选", rc_w == 3 and "换说法夹具" not in out_w, out_w)
+        rc_w2, out_w2 = sh([sys.executable, tc, "match", "措辞", "--root", root, "--threshold", "0"])
+        check("阈值门：--threshold 0 可强看弱候选", rc_w2 == 0 and "换说法夹具" in out_w2, out_w2)
         rc2, out2 = sh([sys.executable, tc, "match", "完全不相关的查询词 zzzqqq", "--root", root])
         check("零命中 exit 3", rc2 == 3, out2)
         rc3, out3 = sh([sys.executable, tc, "match", "手机", "--root", "/tmp"])
         check("缺台账 fail-closed exit 2", rc3 == 2, out3)
+        # 12-14 v2 阈值门：无关句（有候选但不过阈值）/ 真命中 / 空查询（弱候选强看见上）
+        rc4, out4 = sh([sys.executable, tc, "match", "帮我翻译论文目录", "--root", root])
+        check("阈值门：无候选无关句 exit 3", rc4 == 3, out4)
+        rc5, out5 = sh([sys.executable, tc, "match", "EACCES 权限拒绝 手机存储删不掉", "--root", root])
+        check("阈值门：真命中仍 exit 0", rc5 == 0 and "Android" in out5, out5)
+        rc7, out7 = sh([sys.executable, tc, "match", "", "--root", root])
+        check("空查询 exit 3", rc7 == 3, out7)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def t_check_all_delta():
+    """12-14 WARN delta 面：只报新增/消失，不重吐 200+ 行；首跑报基线首建；off 可关。"""
+    print("[case] check_all WARN delta 面")
+    ca = os.path.join(TOOLS, "check_all.sh")
+    root = tempfile.mkdtemp(prefix="kv_ca_")
+    try:
+        base_vault(root)
+        # check_all 从 <根>/99-附件/tools 找工具：只拷本用例要跑到的脚本（不拷 tests/——
+        # 否则嵌套 check_all 会再跑一遍本用例 = 递归 fork 炸弹，12-14 实测挂死一次）
+        td = os.path.join(root, "99-附件/tools")
+        os.makedirs(td, exist_ok=True)
+        for f in ("check_all.sh", "schema_check.py", "near_dup_scan.py", "libmeta_build.py",
+                  "rule_ledger.py", "violation_stats.py", "gap_scan.py", "ghost_shell_sweep.py",
+                  "gate_scan.py"):
+            if os.path.exists(os.path.join(TOOLS, f)):
+                shutil.copyfile(os.path.join(TOOLS, f), os.path.join(td, f))
+        env = dict(os.environ)
+        env.pop("CHECK_BASELINE", None)
+        env["CHECK_IN_TESTS"] = "1"   # 防递归兜底
+        # WARN 夹具：06 层 lesson 不标 violated_rules → WARN NO-VIOLATED-RULES（不阻断）
+        write(root, "06-案例沉淀/Agent教训/夹具教训.md",
+              "---\ntype: case\nkind: lesson\ndate: 2026-12-13\nupdated: 2026-12-13\nstatus: active\ntags: [case]\nsources: 夹具\n---\n# 夹具教训\n摘要。\n")
+        p = subprocess.run(["sh", ca, root, "--fast"], capture_output=True, text=True, errors="replace", env=env)
+        out1 = p.stdout + p.stderr
+        check("首跑报「基线首建」", "基线首建" in out1 and "元数据模式" in out1, out1)
+        check("基线文件落盘（schema.warn.tsv）", os.path.exists(os.path.join(root, ".check_baseline/schema.warn.tsv")), out1)
+        p2 = subprocess.run(["sh", ca, root, "--fast"], capture_output=True, text=True, errors="replace", env=env)
+        out2 = p2.stdout + p2.stderr
+        check("二跑（无变化）报 新增 0 / 消失 0", "新增 0 / 消失 0" in out2, out2)
+        # 加一件新的 WARN 件 → 必须报新增 ≥1 且定位到文件名
+        write(root, "06-案例沉淀/Agent教训/第二条教训.md",
+              "---\ntype: case\nkind: lesson\ndate: 2026-12-13\nupdated: 2026-12-13\nstatus: active\ntags: [case]\nsources: 夹具\n---\n# 第二条教训\n摘要。\n")
+        # 注意：两条教训都触发同一条 WARN 文本族但行内带文件名 → 逐行去重后新增 1 行
+        p3 = subprocess.run(["sh", ca, root, "--fast"], capture_output=True, text=True, errors="replace", env=env)
+        out3 = p3.stdout + p3.stderr
+        check("新增 WARN 被报出（新增 ≥1 + 文件名）", ("新增 0 /" not in out3) and "第二条教训" in out3, out3)
+        # 删除该件 → 消失 ≥1
+        os.remove(os.path.join(root, "06-案例沉淀/Agent教训/第二条教训.md"))
+        p4 = subprocess.run(["sh", ca, root, "--fast"], capture_output=True, text=True, errors="replace", env=env)
+        out4 = p4.stdout + p4.stderr
+        check("减少 WARN 报 消失", "消失 0" not in out4, out4)
+        # CHECK_BASELINE=off 关闭 delta 面
+        env["CHECK_BASELINE"] = "off"
+        p5 = subprocess.run(["sh", ca, root, "--fast"], capture_output=True, text=True, errors="replace", env=env)
+        out5 = p5.stdout + p5.stderr
+        check("CHECK_BASELINE=off 不报 delta 也不建基线", "较上次" not in out5 and "基线首建" not in out5, out5)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -377,7 +444,7 @@ def t_gap_scan():
 def main():
     print(f"tools dir: {TOOLS}")
     for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
-               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional):
+               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional, t_check_all_delta):
         fn()
     print()
     if FAILED:

@@ -9,6 +9,10 @@
 #   sh 99-附件/tools/check_all.sh [vault根] --strict  # schema 的 WARN 也算失败
 #   sh 99-附件/tools/check_all.sh [vault根] --fast    # 跳过 kb build（库大时省时间的降级档）
 #
+# WARN delta 面（12-14）：每次把 schema_check 的 WARN 全集（排序）存到 <根>/.check_baseline/，
+# 下次只报「较上次 新增 N / 消失 M」+ 前 3 条新增内容；首跑只报「基线首建」。
+# CHECK_BASELINE=off 关闭；CHECK_BASELINE=<dir> 改基线目录（测试用）。基线是本机件、不入库。
+#
 # 退出码：0 全绿；1 有 FAIL；2 环境/库根不可识别（fail-closed，绝不静默 0）
 set -u
 
@@ -32,6 +36,43 @@ fi
 PY=python3
 FAIL=0
 ROWS=""
+ERR_WARN=""      # 元数据模式（schema_check）的 ERROR/WARN 行，用于 delta 面
+ERR_WARN_SUM=""  # 该行汇总（ERROR=x WARN=y）
+
+# ---- WARN 基线（12-14 delta 面）----
+# 为什么：schema_check 的 WARN 是 append-only 存量（TAG-DUP-TYPE 一族占七成），
+# 永远清不掉、只会随新文件涨。每次收尾在 200+ 行里人肉比对基线找「新冒出来的那条」= 真信号被稀释。
+# 所以每次把 WARN 全集（排序）与逐行清单落到 .check_baseline/（gitignore、本机、不入库），
+# 下次只报「新增 / 消失」；基线首建时只报总数、不报 delta。
+# 环境：CHECK_BASELINE=path 可改基线目录（测试用）；CHECK_BASELINE=off 关闭 delta 面。
+BASELINE_DIR="${CHECK_BASELINE:-$ROOT/.check_baseline}"
+BASE_FILE="$BASELINE_DIR/schema.warn.tsv"
+gap_fp() { printf '%s\n' "$ERR_WARN" | grep -v '^$' | LC_ALL=C sort | sha256sum | cut -d' ' -f1; }
+FP_NEW=$(gap_fp)   # 注意：在 ERR_WARN 赋值之前为空串（12-14 首跑踩到，fp 打印成空串 sha）
+DELTA=""   # 形如 "WARN 210（较上次 新增 0 / 消失 0）"
+
+delta_report() {  # 依赖 ERR_WARN / ERR_WARN_SUM / FP_NEW / BASE_FILE / BASELINE_DIR
+  [ "$BASELINE_DIR" = "off" ] && return 0
+  local cur_file; cur_file=$(mktemp)
+  printf '%s\n' "$ERR_WARN" | grep -v '^$' | LC_ALL=C sort > "$cur_file"
+  local total; total=$(wc -l < "$cur_file" | tr -d ' ')
+  if [ ! -f "$BASE_FILE" ]; then
+    DELTA="基线首建（WARN $total 条，fp $(gap_fp | cut -c1-12)）——下次起只报新增"
+  else
+    local added removed
+    added=$(LC_ALL=C comm -23 "$cur_file" "$BASE_FILE" | wc -l | tr -d ' ')
+    removed=$(LC_ALL=C comm -13 "$cur_file" "$BASE_FILE" | wc -l | tr -d ' ')
+    DELTA="WARN $total（较上次 新增 $added / 消失 $removed）"
+    if [ "$added" != "0" ]; then
+      DELTA="$DELTA；新增: $(LC_ALL=C comm -23 "$cur_file" "$BASE_FILE" | head -3 | sed 's/^\(WARN\|ERROR\) *//' | $PY -c 'import sys
+for l in sys.stdin: print(l.rstrip()[:70])' | tr '\n' '|' | sed 's/|$//')"
+    fi
+  fi
+  # 先写临时再 mv：中断时不留半截基线
+  mkdir -p "$BASELINE_DIR" 2>/dev/null
+  cp "$cur_file" "$BASE_FILE.tmp" && mv "$BASE_FILE.tmp" "$BASE_FILE"
+  rm -f "$cur_file"
+}
 
 row() {  # $1=name $2=status $3=detail
   ROWS="$ROWS$1|$2|$3
@@ -40,7 +81,10 @@ row() {  # $1=name $2=status $3=detail
 }
 
 # ---- 1. 工具自测（回归测试集：三缺陷固定负例）----
-if [ -f "$TOOLS/tests/run_tests.py" ]; then
+# CHECK_IN_TESTS=1（测试集自己跑嵌套 check_all 时设）：跳过工具自测——防「测试套里的 check_all 再跑测试套」递归
+if [ -n "${CHECK_IN_TESTS:-}" ]; then
+  row "工具自测" SKIP "CHECK_IN_TESTS=1（嵌套）"
+elif [ -f "$TOOLS/tests/run_tests.py" ]; then
   OUT=$($PY "$TOOLS/tests/run_tests.py" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then row "工具自测" PASS "$(echo "$OUT" | grep -c PASS) 项断言"; else
     row "工具自测" FAIL "$(echo "$OUT" | grep FAIL | head -3 | tr '\n' ';')"; fi
@@ -59,8 +103,9 @@ else row "草稿禁推" FAIL "条文层 $HIT 命中"; fi
 # ---- 3. 元数据模式 ----
 if [ -f "$TOOLS/schema_check.py" ]; then
   OUT=$($PY "$TOOLS/schema_check.py" "$ROOT" $STRICT 2>&1); RC=$?
-  SUM=$(echo "$OUT" | tail -1 | sed 's/.*ERROR=/ERROR=/')
-  if [ $RC -eq 0 ]; then row "元数据模式" PASS "$SUM"; else row "元数据模式" FAIL "$SUM"; fi
+  ERR_WARN=$(echo "$OUT" | grep -E '^(WARN|ERROR) ')
+  ERR_WARN_SUM=$(echo "$OUT" | tail -1 | sed 's/.*ERROR=/ERROR=/')
+  if [ $RC -eq 0 ]; then row "元数据模式" PASS "$ERR_WARN_SUM"; else row "元数据模式" FAIL "$ERR_WARN_SUM"; fi
 else
   row "元数据模式" FAIL "缺 schema_check.py"
 fi
@@ -124,14 +169,14 @@ if [ -f "$TOOLS/kb_index.py" ]; then
   fi
 fi
 
-# ---- 10. 幽灵壳（顶层未跟踪空壳）----
+# ---- 11. 幽灵壳（顶层未跟踪空壳）----
 if [ -f "$TOOLS/ghost_shell_sweep.py" ]; then
   OUT=$($PY "$TOOLS/ghost_shell_sweep.py" "$ROOT" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then row "幽灵壳" PASS "无空壳"
   else row "幽灵壳" FAIL "$(echo "$OUT" | grep -E 'CLEAN|REVIEW|NESTED|FAIL' | head -3 | tr '\n' ';')"; fi
 fi
 
-# ---- 11. 规则路由（触发层：任务描述能否落到规则上）----
+# ---- 12. 规则路由（触发层：任务描述能否落到规则上）----
 if [ -f "$TOOLS/rule_router.py" ] && [ -f "$ROOT/rule_ledger.json" ]; then
   RS=$($PY "$TOOLS/rule_router.py" stats "$ROOT" 2>/dev/null || $PY "$TOOLS/rule_router.py" stats 2>&1)
   if echo "$RS" | grep -q '^units='; then
@@ -141,7 +186,7 @@ else
   row "规则路由" SKIP "未建台账或工具缺失"
 fi
 
-# ---- 12. 违规反馈（规则命中率：哪几条立了等于没立）----
+# ---- 13. 违规反馈（规则命中率：哪几条立了等于没立）----
 if [ -f "$TOOLS/violation_stats.py" ]; then
   VOUT=$($PY "$TOOLS/violation_stats.py" --root "$ROOT" 2>&1); RC=$?
   VSUM=$(echo "$VOUT" | head -1 | sed 's/\[violation_stats\] //')
@@ -149,7 +194,7 @@ if [ -f "$TOOLS/violation_stats.py" ]; then
   else row "违规反馈" PASS "$VSUM"; fi
 fi
 
-# ---- 15. 断层扫描（结构不连续性：编号缺号/锚点越界/索引双向/案例计数；D 类日期断档为 INFO 不判定）----
+# ---- 14. 断层扫描（结构不连续性：编号缺号/锚点越界/索引双向/案例计数；D 类日期断档为 INFO 不判定）----
 if [ -f "$TOOLS/gap_scan.py" ]; then
   GOUT=$($PY "$TOOLS/gap_scan.py" "$ROOT" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then
@@ -159,11 +204,17 @@ if [ -f "$TOOLS/gap_scan.py" ]; then
   fi
 fi
 
-# ---- 11. 三仓工具同步（仅 canonical 仓跑）----
+# ---- 15. 三仓工具同步（仅 canonical 仓跑）----
 if [ -f "$TOOLS/generate_graph.py" ] && [ -f "$TOOLS/sync_tools.py" ]; then
   OUT=$($PY "$TOOLS/sync_tools.py" --check --quiet 2>&1); RC=$?
   if [ $RC -eq 0 ]; then row "三仓同步" PASS "canonical 无漂移"
   else row "三仓同步" FAIL "$(echo "$OUT" | head -3 | tr '\n' ';')"; fi
+fi
+
+# ---- WARN delta（元数据模式那行的注）----
+delta_report
+if [ -n "$DELTA" ]; then
+  ROWS=$(printf '%s' "$ROWS" | awk -v d="$DELTA" 'BEGIN{FS=OFS="|"} $1=="元数据模式"{$3=$3"｜"d} {print}')
 fi
 
 # ---- 汇总 ----
