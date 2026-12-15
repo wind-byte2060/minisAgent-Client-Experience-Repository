@@ -131,6 +131,13 @@ def t_rule_ledger_subitem():
         ok = "02=4" in out
         check("子号 2a/2b 入台账（02=4）", ok, out)
         check("无重号误报", "DUP-NO" not in out, out)
+        # 12-15：缩进加粗子条 `   **6a 标题**：正文`（Git纪律 6a 的真实形态）也须独立入台账
+        write(root, "02-通用方法论/缩进子条夹具.md", fm(
+            "# 缩进子条夹具\n\n## 规则\n\n6. **主条**：内容。\n   **6a 子条**：缩进加粗子条内容。\n7. **下一条**：内容。\n"))
+        rc2, out2 = sh([sys.executable, os.path.join(TOOLS, "rule_ledger.py"), root])
+        led = json.load(open(os.path.join(root, "rule_ledger.json"), encoding="utf-8"))
+        check("缩进加粗子条 6a 入台账",
+              any(e["id"].endswith("#6a") for e in led["entries"]) and "02=7" in out2, out2)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

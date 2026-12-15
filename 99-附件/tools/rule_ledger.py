@@ -69,6 +69,16 @@ def parse02(text):
     cur = None
     for line in m.group(1).split("\n"):
         mm = re.match(r"^(\d+[a-z]?)\.\s+(.*)$", line)
+        # 12-15：缩进行首的加粗子条 `   **6a 标题**：正文`（Git纪律 6a 一例）原先被当续行并入 6 号条目，
+        # 台账里没有 6a → 「[[Git历史改写与共享仓库纪律]] 规则 6a」的引用查不到、ORPHAN-REF 漏判。
+        # 认这两种缩进子条形态：`   **6a ...` 与 `	6a ...`
+        if not mm:
+            mm = re.match(r"^\s+\*\*(\d+[a-z])\s*(.*)$", line) or re.match(r"^\s+(\d+[a-z])\s*(.*)$", line)
+            if mm and mm.group(1)[-1].isalpha():
+                if cur:
+                    out.append(cur)
+                cur = {"no": mm.group(1), "text": re.sub(r"\*\*", "", mm.group(2)).strip()}
+                continue
         if mm:
             if cur:
                 out.append(cur)
