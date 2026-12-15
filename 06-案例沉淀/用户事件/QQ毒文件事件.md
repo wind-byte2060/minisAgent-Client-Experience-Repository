@@ -3,7 +3,7 @@ type: case
 kind: incident
 domain: 移动端安全 / 文件系统
 date: 2026-11-12
-updated: 2026-12-11
+updated: 2026-12-15
 status: active
 sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）；2026-12-11 第三次复验（Shizuku shell uid 2000，按 04 层 SOP 重跑）；2026-12-11 15:04 重置后治愈验证（路径 A 结案，全设备毒面清零）
 tags: [case, mobile-security, filesystem]
@@ -194,3 +194,11 @@ dumpsys package com.tencent.mobileqq | grep appId=   # 10226
 ls -la /sdcard/Android/data/com.tencent.mobileqq/Tencent/QQ_Favorite/   # 旧文件 -?????????
 getprop persist.log.tag                  # S=静默 / E=仅 error，改 N 取证
 ```
+
+## 12-15 治愈后监控复扫（增量面确认零毒面，工具面判例 1 条）
+
+- **复扫结果（12-15 13:06 Shizuku，按 04 SOP 全深度重跑）**：`/sdcard/Android/data` + `/sdcard/Android/media` 全深度 `-?????????` 毒条目 **0**（12-11 治愈基线 0，4 天无复发）；logcat 尾 2000 行 0 条存储类 EACCES/FileNotFound（11-12/11-16/12-11 三次症状面未再出现）；QQ=uid 10209（u0_a209 树 12-11 新建全可达）、微信=uid 10205（u0_a205）均为重置后新 uid 持有，未漂移。
+- **噪音面**：`persist.log.tag` 又回 S（省电联动日志静默，C6 附带观察再证，例行状态非异常）。
+- **工具面判例（本批活体）**：属主归因脚本用 `pm list packages --uid 10${o#a}` 拼 uid 对**两位数 a 号错**（u0_a10 拼出 1010，真值 10010）→ 31 个低 uid 属主全误报 ORPHAN；正确映射 **uid = 10000 + a号**（u0_a10→10010、u0_a209→10209）。逐一 `pm list packages --uid 100XX` 复查后 31 属主全有持有包（HONOR 系统应用为主），无真孤儿。判据：a 号 ≥100 时「10+拼法」与「10000+加法」恰好重合，bug 只咬两位数及以下 a 号——上量后误报面比想象大，属主归因一律按加法映射写。
+- **判语**：存量毒面持续清零，增量防护面（§8.4）无新事件；本事件维持结案态，本段为治愈后首次例行监控复扫留证。
+
