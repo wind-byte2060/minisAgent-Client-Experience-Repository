@@ -13,7 +13,7 @@
   python3 99-附件/tools/tests/run_tests.py -v         # 打印每个用例的输出尾部
 设计：不依赖库本体、不写库本体——每个用例在 tempdir 造最小夹具，跑真工具断言输出。
 """
-import os, subprocess, sys, tempfile, shutil, textwrap
+import json, os, subprocess, sys, tempfile, shutil, textwrap
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERBOSE = "-v" in sys.argv
@@ -327,6 +327,44 @@ def t_rule_router():
               "tags: [case]\nsources: 夹具\n---\n# 存储孤儿教训\n## 摘要\n手机存储删不掉的文件 的正解见 [[换说法夹具]]。\n")
         rc9, out9 = sh([sys.executable, tc, "match", "手机存储里的文件删不掉", "--root", root, "--top", "9"])
         check("v3：案例命中给出回血规则指针", "回血规则先读" in out9, out9)
+        # 12-15 v4：同文件至多 2 条进前段；top-1 规则带「读整份文件」指针；弱信度标记
+        rc10, out10 = sh([sys.executable, tc, "match", "手机存储里的文件删不掉", "--root", root, "--top", "2"])
+        check("v4：top-1 规则带 读整份文件 指针", "读整份文件" in out10, out10)
+        # 弱信度标记：top-1 仅正文撞词（文件名/标题都没中）时加「弱信度」注（独立小夹具）
+        wroot = tempfile.mkdtemp(prefix="kv_rr_weak_")
+        try:
+            os.makedirs(os.path.join(wroot, "02-通用方法论"), exist_ok=True)
+            write(wroot, "02-通用方法论/多节夹具.md",
+                  "---\ntype: methodology\nupdated: 2026-12-13\ntags: [x]\nsources: 夹具\n---\n"
+                  "## 规则\n\n1. **甲节**：存储卡权限目录删不掉的处置一。\n")
+            write(wroot, "rule_ledger.json", json.dumps({"entries": [
+                {"id": "02-多节夹具#1", "layer": "02", "file": "02-通用方法论/多节夹具.md", "no": "1",
+                 "title": "甲节", "text": "甲节。存储卡权限目录删不掉的处置一。", "bytes": 16}]}, ensure_ascii=False))
+            rc10b, out10b = sh([sys.executable, tc, "match", "存储卡 权限 目录 删不掉 处置", "--root", wroot, "--top", "1"])
+            check("v4：弱信度（仅正文撞词）top-1 标 弱信度", "弱信度" in out10b, out10b)
+        finally:
+            shutil.rmtree(wroot, ignore_errors=True)
+        # 同文件 cap：造一个 4 个 section 全被查询词命中的文件 → 前 2 名是它，第 3 名不是它
+        write(root, "02-通用方法论/多节夹具.md",
+              "---\ntype: methodology\nupdated: 2026-12-13\ntags: [x]\nsources: 夹具\n---\n"
+              "## 规则\n\n1. **甲节**：存储卡权限目录删不掉的处置一。\n2. **乙节**：存储卡权限目录删不掉的处置二。\n"
+              "3. **丙节**：存储卡权限目录删不掉的处置三。\n4. **丁节**：存储卡权限目录删不掉的处置四。\n\n## 边界\n无。\n")
+        write(root, "rule_ledger.json", json.dumps({"entries": [
+            {"id": "02-多节夹具#1", "layer": "02", "file": "02-通用方法论/多节夹具.md", "no": "1",
+             "title": "甲节", "text": "甲节。存储卡权限目录删不掉的处置一。", "bytes": 16},
+            {"id": "02-多节夹具#2", "layer": "02", "file": "02-通用方法论/多节夹具.md", "no": "2",
+             "title": "乙节", "text": "乙节。存储卡权限目录删不掉的处置二。", "bytes": 16},
+            {"id": "02-多节夹具#3", "layer": "02", "file": "02-通用方法论/多节夹具.md", "no": "3",
+             "title": "丙节", "text": "丙节。存储卡权限目录删不掉的处置三。", "bytes": 16},
+            {"id": "02-多节夹具#4", "layer": "02", "file": "02-通用方法论/多节夹具.md", "no": "4",
+             "title": "丁节", "text": "丁节。存储卡权限目录删不掉的处置四。", "bytes": 16},
+        ]}, ensure_ascii=False))
+        rc11, out11 = sh([sys.executable, tc, "match", "存储卡 权限 目录 删不掉 处置", "--root", root, "--top", "4"])
+        rows = [l.strip() for l in out11.splitlines() if l.strip().startswith("[") and "] [" in l]
+        # 前 2 名是夹具文件；第 3 名起不再是它（其余同文件条目顺位后移，不在前段连出）
+        check("v4：同文件 cap（前 2 条是它，第 3 条起不再连出）",
+              len(rows) >= 4 and "多节夹具#" in rows[0] and "多节夹具#" in rows[1]
+              and "多节夹具#" not in rows[2], out11)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

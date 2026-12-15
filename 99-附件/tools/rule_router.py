@@ -15,6 +15,9 @@
   ② **结果分层标注**：每条标 `规则` / `案例`；案例行后给「回血规则 → …」指针（06 判例 → 02 规则）；
      排序按分数混合（不硬分层）——分数高的案例排前，由它的回血指针带出该读的规则。
   ③ **新批开工也在触发面**（GLOBAL 契约改）：新批的「第一步」= router（与排障同列）。
+  v4（12-15 真实调用验收后）：同文件至多 2 条进前段；top-1 弱信度（仅正文撞词）标「可加词再查」。
+  实测教训：查询词堆多了（「…恶意文档 附件」）会把「附件」这类泛词带进命中——
+  加词前先想「这词是任务本身的词面，还是我自己补的关键词」。
 
 打分口径（与 v2 同源，只改 06 案例截断）：
   1. 切词：CJK bigram（滤半边虚词）+ ASCII 词元；查询面另滤功能词 bigram（怎么/推荐/介绍…）。
@@ -58,6 +61,10 @@ EXCLUDE_CASE_KINDS = {"extraction", "技术抽取档案", "外部证言抽取档
 # 摘要层：06 案例只取摘要前 3 句 / ≤120 字
 ABSTRACT_SENTENCES = 3
 ABSTRACT_CHARS = 120
+# 12-15 v4（Agnes 真实调用验收后的两处修订）：
+#   ① 同文件至多 2 条进 top-k（多 section 的 SOP 不该 5 个席全占，但也不能压掉次优文件）
+#   ② top-1 不是「紧命中」（文件名/标题没中、只有正文撞词）时，输出「换词提示」「低信度」标记
+SAME_FILE_CAP = 2
 
 RE_CJK = re.compile(r"[\u3400-\u9fff]+")
 RE_ASCII = re.compile(r"[A-Za-z][A-Za-z0-9_\-\.]{1,}")
@@ -227,7 +234,16 @@ def match(entries, q, top=5, explain=False, threshold=None, root=None):
     # 混合排序 = 分数降序，但每条只取各层中过阈值的；阈值下的规则不进前段（除非没有过线的）
     # 12-15 实测：纯分层（规则全在前）会把 1.88 分的案例压到 0.70 分规则后面——
     # 「案例强命中但规则弱」时先读案例，由案例的回血指针带出规则
-    shown = scored[:top] if top > 0 else scored
+    # 同文件至多 SAME_FILE_CAP 条进前段（其余顺位后移，仍可 --top 多看）
+    head, tail, used = [], [], {}
+    for x in scored:
+        f = x[2].get("file", "")
+        if used.get(f, 0) < SAME_FILE_CAP:
+            head.append(x); used[f] = used.get(f, 0) + 1
+        else:
+            tail.append(x)
+    order = head + tail
+    shown = order[:top] if top > 0 else order
     print(f"[rule_router] 查询「{q}」→ {len(scored)} 条候选"
           f"（规则 {sum(1 for x in scored if x[2].get('layer') != '06')} / "
           f"案例 {sum(1 for x in scored if x[2].get('layer') == '06')}），"
@@ -235,9 +251,15 @@ def match(entries, q, top=5, explain=False, threshold=None, root=None):
     for i, (score, _l, e, hit, tight) in enumerate(shown, 1):
         tag = "案例" if e.get("layer") == "06" else "规则"
         flag = "" if score >= th else "  （阈值下·仅参考）"
+        if i == 1 and not tight:
+            flag += "  （弱信度：仅正文撞词，非文件名/标题命中——可加词再查）"
         print(f"\n  [{i}] [{tag}] [{score:.2f}] {e['id']}  ({e.get('bytes','?')} 字){flag}")
         print(f"        {e.get('title','')[:80]}")
         print(f"        文件: {e.get('file')}")
+        if i == 1 and tag == "规则":
+            # 文件级指针（12-15 v4）：命中总是某一个 section，多 section 的 SOP/纪律
+            # 只读这一段会漏「步骤/触发」——top-1 指给你整份文件，读整份
+            print(f"        → 读整份文件（命中是其中 `{e.get('no')}` 段，同文件其余条目见下）")
         if tag == "案例" and root:
             back = backref_file(root, e)
             if back:
