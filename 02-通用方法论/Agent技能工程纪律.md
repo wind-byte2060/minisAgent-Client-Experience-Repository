@@ -2,7 +2,7 @@
 type: methodology
 domain: 领域无关（Agent 技能/能力资产工程；对象可替换为 prompt、工具封装、SOP、skill 包等）
 sources: ChatGPT 12-Fragment 基线 Fragment 01（AGENT-SKILLS，泛化）；跨外部回血：Anthropic multi-agent 文 + OpenAI evals 官方（LLM-as-judge 段，2026-11-30）；规则 10 回血：agently-mail 安装事件（2026-12-02）；规则 10 判例回血：skillhub dev-expert-pro 商店包三栏完整性核验（2026-12-10）；规则 11 回血：内置技能版本分歧裁定与覆盖回写案例（2026-12-02）；规则 11 判例回血：skill 目录被外部清空无快照靠会话上下文重建（2026-12-09）
-updated: 2026-12-11
+updated: 2026-12-15
 status: active
 tags: [methodology, agent, capability, skill, engineering]
 ---
@@ -55,3 +55,7 @@ tags: [methodology, agent, capability, skill, engineering]
 ## 关联
 - 通用方法：[[信息源分级与核验]]（claim 分类与升级纪律）、[[假设显式化]]（未定义项显式标注）
 - 工作流：04 层 [[04-任务工作流/逆向工程任务工作流|逆向工程任务工作流]]（能力资产逆向）；本仓 skill-creator skill 是实例
+
+## 反例/边界（偏见审查位，2026-12-15 加）
+
+- 暂无已知反例；反对意见与适用边界待后续任务回填。

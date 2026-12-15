@@ -2,7 +2,7 @@
 type: methodology
 domain: 领域无关（多 Agent / 子代理编排；对象可替换为 orchestrator-workers、并行子任务、研究系统）
 sources: 跨外部回血：Anthropic《Multi-agent research system》（官方，2026-11-30 抓取 200）；成本数字按「自报数字分栏纪律」归官方口径栏；12-10 警务域 119 篇批量抽取挂盘回血（规则 10 批量切分+增量落盘+收割三审）
-updated: 2026-12-10
+updated: 2026-12-15
 status: active
 tags: [methodology, agent, multi-agent, orchestration, cost, verification]
 ---
@@ -36,3 +36,7 @@ tags: [methodology, agent, multi-agent, orchestration, cost, verification]
 - 上游：[[LLM系统架构模式选型]]（orchestrator-workers 是其中一模式）
 - 评估：[[Agent技能工程纪律]] 评估段的 LLM-as-judge 条（judge 如何评多 Agent 产出）
 - 信息源：Anthropic《Multi-agent research system》（官方/厂商，2026-11-30）
+
+## 反例/边界（偏见审查位，2026-12-15 加）
+
+- 暂无已知反例；反对意见与适用边界待后续任务回填。

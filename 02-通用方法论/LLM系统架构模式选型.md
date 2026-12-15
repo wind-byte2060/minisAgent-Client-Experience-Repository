@@ -2,7 +2,7 @@
 type: methodology
 domain: 领域无关（LLM 系统/Agent 架构选型；对象可替换为工作流编排、多 Agent 系统、单 Agent+工具）
 sources: 跨外部回血：Anthropic《Building effective agents》（官方，2026-11-30 抓取 200）+ OpenAI《A Practical Guide to Building Agents》PDF（官方，Wayback 20250415 快照，2026-12-05 pdftotext 全文核验，第二厂商佐证）；与「自主分析Agent的工程纪律」§1（组件取舍由失败驱动）成对
-updated: 2026-12-05
+updated: 2026-12-15
 status: active
 tags: [methodology, llm, architecture, agent, workflow]
 ---
@@ -40,3 +40,7 @@ tags: [methodology, llm, architecture, agent, workflow]
 - 下游：[[多Agent编排纪律]]（orchestrator-workers 模式的操作层）
 - 安全面：规则 5/6（run 退出边界 + guardrails 分型）的威胁面基准 → [[Agent安全外部参照系]]（OWASP LLM/Agentic Top10）
 - 信息源：Anthropic《Building effective agents》（官方/厂商，2026-11-30）+ OpenAI《A Practical Guide to Building Agents》（官方/厂商，规则 5/6 锚点，2026-12-05 Wayback 全文核验）；规则本身可入库，锚点标此来源
+
+## 反例/边界（偏见审查位，2026-12-15 加）
+
+- 暂无已知反例；反对意见与适用边界待后续任务回填。

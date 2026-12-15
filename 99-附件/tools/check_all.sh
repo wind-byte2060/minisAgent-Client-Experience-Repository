@@ -211,6 +211,17 @@ if [ -f "$TOOLS/generate_graph.py" ] && [ -f "$TOOLS/sync_tools.py" ]; then
   else row "三仓同步" FAIL "$(echo "$OUT" | head -3 | tr '\n' ';')"; fi
 fi
 
+# ---- 16. 偏见面度量（bias_scan，12-15 偏见审查批；度量不判定，只测结构不裁内容）----
+if [ -f "$TOOLS/bias_scan.py" ]; then
+  BOUT=$($PY "$TOOLS/bias_scan.py" "$ROOT" 2>&1); RC=$?
+  if [ $RC -eq 0 ]; then
+    BINFO=$(echo "$BOUT" | rg '^[ \t]*[A-E] ' | tr '\n' '；')
+    row "偏见面度量" PASS "$BINFO（度量面，非判定项）"
+  else
+    row "偏见面度量" FAIL "$(echo "$BOUT" | head -3 | tr '\n' ';')"
+  fi
+fi
+
 # ---- WARN delta（元数据模式那行的注）----
 delta_report
 if [ -n "$DELTA" ]; then

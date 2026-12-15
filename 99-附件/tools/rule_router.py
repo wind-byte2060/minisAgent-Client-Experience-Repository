@@ -34,6 +34,7 @@
   python3 rule_router.py match "手机存储里出现删不掉的文件" [--top 5] [--root <仓根>]
   python3 rule_router.py match "..." --explain            # 打印每条命中的词
   python3 rule_router.py match "..." --threshold 0.5      # 调阈值
+  python3 rule_router.py match "..." --jurisdiction jp    # 法域过滤（12-15 偏见审查批：不把大陆法域规则推给境外任务）
   python3 rule_router.py stats                           # 台账规模 / 词表规模
 
 退出码：0 = 命中（top-1 ≥ 阈值）；3 = 零命中（换症状词，别硬推）；2 = 环境错（fail-closed）。
@@ -119,6 +120,15 @@ def load(root):
         sys.stderr.write(f"[rule_router] FAIL-CLOSED: 台账不可解析: {e}\n")
         return None
     entries = list(data.get("entries") or [])
+    # 12-15 偏见审查批：把 scope 挂到 entry 上供 --jurisdiction 过滤（读文件 frontmatter 的 scope 行）
+    for e in entries:
+        _f = os.path.join(root, e.get("file", ""))
+        try:
+            _head = open(_f, encoding="utf-8").read(4000)
+        except OSError:
+            _head = ""
+        m = re.search(r"^scope:\s*(.+)$", _head, re.M)
+        e["scope"] = (m.group(1).strip() if m else "")
     case_dir = os.path.join(root, "06-案例沉淀")
     if os.path.isdir(case_dir):
         for d, _ds, fs in os.walk(case_dir):
@@ -195,7 +205,10 @@ def score_all(entries, q):
             idf *= 0.45
         content = len(e.get("text", "")) + len(e.get("title", ""))
         norm_ = 1 + math.log10(1 + content / 8)
-        scored.append((idf * len(hits) / norm_, len(ix["text"]), e, sorted(hits), tight))
+        s = idf * len(hits) / norm_
+        if e.get("_jur_mismatch"):
+            s *= 0.6   # 12-15 偏见审查批：法域不符降档（仍可见，不静默删）
+        scored.append((s, len(ix["text"]), e, sorted(hits), tight))
     scored.sort(key=lambda x: (-x[0], x[1]))
     return scored, qt
 
@@ -220,8 +233,19 @@ def backref_file(root, entry):
     return hits[:3]
 
 
-def match(entries, q, top=5, explain=False, threshold=None, root=None):
+def match(entries, q, top=5, explain=False, threshold=None, root=None, jurisdiction=None):
     th = THRESHOLD if threshold is None else threshold
+    if jurisdiction:
+        # 12-15 偏见审查批：法域不是「大陆」时，把 scope 声明为大陆法域的条目标记并降档，
+        # 不让「词面相似」把大陆法域的规则默认推给其他法域任务（不删，只提示「法域不符」）
+        _jur = jurisdiction.lower()
+        _cn = {"cn", "china", "zh", "zh-cn", "大陆", "中国"}
+        for e in entries:
+            sc = (e.get("scope") or "")
+            if re.search(r"大陆|中国大陆|法域默认大陆|zh-cn", sc) and _jur not in _cn:
+                e["_jur_mismatch"] = True
+            else:
+                e.pop("_jur_mismatch", None)
     scored, qs = score_all(entries, q)
     if not scored:
         print(f"[rule_router] 0 命中（查询词 {sorted(qs)[:10]}）——换症状词再试")
@@ -253,7 +277,8 @@ def match(entries, q, top=5, explain=False, threshold=None, root=None):
         flag = "" if score >= th else "  （阈值下·仅参考）"
         if i == 1 and not tight:
             flag += "  （弱信度：仅正文撞词，非文件名/标题命中——可加词再查）"
-        print(f"\n  [{i}] [{tag}] [{score:.2f}] {e['id']}  ({e.get('bytes','?')} 字){flag}")
+        _jm = "  〔法域不符：本条 scope=大陆法域，当前任务法域=%s〕" % jurisdiction if e.get("_jur_mismatch") else ""
+        print(f"\n  [{i}] [{tag}] [{score:.2f}] {e['id']}  ({e.get('bytes','?')} 字){flag}{_jm}")
         print(f"        {e.get('title','')[:80]}")
         print(f"        文件: {e.get('file')}")
         if i == 1 and tag == "规则":
@@ -284,6 +309,9 @@ def main(argv):
         top = int(argv[argv.index("--top") + 1])
     if "--threshold" in argv:
         threshold = float(argv[argv.index("--threshold") + 1])
+    jurisdiction = None
+    if "--jurisdiction" in argv:
+        jurisdiction = argv[argv.index("--jurisdiction") + 1].strip().lower()
     query = " ".join(a for i, a in enumerate(argv[1:], 1)
                      if not a.startswith("--") and
                      (i < 2 or argv[i - 1] not in ("--root", "--top", "--threshold")))
@@ -294,7 +322,8 @@ def main(argv):
         stats(entries)
         return 0
     if cmd == "match":
-        return match(entries, query, top=top, explain=explain, threshold=threshold, root=root)
+        return match(entries, query, top=top, explain=explain, threshold=threshold, root=root,
+                     jurisdiction=jurisdiction)
     sys.stderr.write(__doc__)
     return 2
 

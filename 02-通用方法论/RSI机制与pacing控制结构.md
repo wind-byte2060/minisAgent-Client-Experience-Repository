@@ -2,7 +2,7 @@
 type: methodology
 domain: 领域无关（RSI/自改进循环的度量与闸门；对象=任何「系统改进自身」的循环：模型自改写、挽具进化、规则库自我更新）
 sources: 2026-12-14 三家 AI 官方 RSI 一手源 + arXiv 8 锚点抽取（[[外部抽取-OpenAI-Anthropic-Google-AI进展与RSI-2026-12-14]] §1.3/§1.4）；meta-analysis 2612.14864 / 经济学 2609.15802 / Gödel 度量 2612.06167 / TRUST 2611.10787 / AIDE² 2609.26457
-updated: 2026-12-14
+updated: 2026-12-15
 status: active
 tags: [methodology, rsi, self-improvement, pacing, evaluation, gate]
 ---
@@ -34,3 +34,7 @@ tags: [methodology, rsi, self-improvement, pacing, evaluation, gate]
 - 来源抽取件：[[外部抽取-OpenAI-Anthropic-Google-AI进展与RSI-2026-12-14]]（§1 全 RSI 面）
 - 渠道登记：[[03-领域规则/RSI与前沿pacing外部参照系|RSI与前沿pacing外部参照系]]
 - 闸门同形：[[判定型脚本的fail-closed纪律]]、[[交付验证与真实性纪律]]
+
+## 反例/边界（偏见审查位，2026-12-15 加）
+
+- 暂无已知反例；反对意见与适用边界待后续任务回填。

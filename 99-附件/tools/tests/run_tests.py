@@ -366,6 +366,25 @@ def t_rule_router():
             {"id": "02-多节夹具#4", "layer": "02", "file": "02-通用方法论/多节夹具.md", "no": "4",
              "title": "丁节", "text": "丁节。存储卡权限目录删不掉的处置四。", "bytes": 16},
         ]}, ensure_ascii=False))
+
+        # 12-15 偏见审查批：--jurisdiction（法域过滤）——大陆法域条目在境外法域任务里打标+降档（不静默删）
+        jroot = tempfile.mkdtemp(prefix="kv_rr_jur_")
+        try:
+            os.makedirs(os.path.join(jroot, "02-通用方法论"), exist_ok=True)
+            write(jroot, "02-通用方法论/大陆缉私纪律.md",
+                  "---\ntype: methodology\nscope: 中国大陆缉私法域\nupdated: 2026-12-13\ntags: [x]\nsources: 夹具\n---\n"
+                  "## 规则\n\n1. **缉私程序**：缉私案件按大陆法域办理。\n")
+            write(jroot, "rule_ledger.json", json.dumps({"entries": [
+                {"id": "02-大陆缉私纪律#1", "layer": "02", "file": "02-通用方法论/大陆缉私纪律.md", "no": "1",
+                 "title": "缉私程序", "text": "缉私程序。缉私案件按大陆法域办理。", "bytes": 20}]}, ensure_ascii=False))
+            rc_j1, out_j1 = sh([sys.executable, tc, "match", "缉私案件程序", "--root", jroot, "--jurisdiction", "jp"])
+            check("法域过滤：境外法域命中打〔法域不符〕标记", "法域不符" in out_j1, out_j1)
+            rc_j2, out_j2 = sh([sys.executable, tc, "match", "缉私案件程序", "--root", jroot])
+            check("法域过滤：不给法域时不打标（无回归）", "法域不符" not in out_j2 and rc_j2 == 0, out_j2)
+            rc_j3, out_j3 = sh([sys.executable, tc, "match", "缉私案件程序", "--root", jroot, "--jurisdiction", "cn"])
+            check("法域过滤：大陆法域任务不误标", "法域不符" not in out_j3, out_j3)
+        finally:
+            shutil.rmtree(jroot, ignore_errors=True)
         rc11, out11 = sh([sys.executable, tc, "match", "存储卡 权限 目录 删不掉 处置", "--root", root, "--top", "4"])
         rows = [l.strip() for l in out11.splitlines() if l.strip().startswith("[") and "] [" in l]
         # 前 2 名是夹具文件；第 3 名起不再是它（其余同文件条目顺位后移，不在前段连出）

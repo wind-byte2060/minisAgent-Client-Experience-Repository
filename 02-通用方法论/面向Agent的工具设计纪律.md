@@ -2,7 +2,7 @@
 type: methodology
 domain: 领域无关（Agent 工具/插件/CLI 的设计侧；对象可替换为 MCP 工具、REST 封装、命令行工具）
 sources: 跨外部回血：Anthropic《Writing tools for agents》（官方，2026-11-30 抓取 200）；与「自主分析Agent的工程纪律」§2（消费侧注册/白名单）成对；2026-12-13 规则 7 回血自 [[06-案例沉淀/Agent教训/机检面自保三缺口同步作用域漏类型校验器口径误判总闸覆盖面不映射不变量|机检面自保三缺口]]（覆盖型工具作用域枚举判例）
-updated: 2026-12-13
+updated: 2026-12-15
 status: active
 tags: [methodology, agent, tool, design, api]
 ---
@@ -34,3 +34,7 @@ tags: [methodology, agent, tool, design, api]
 ## 关联
 - 配套：[[自主分析Agent的工程纪律]]（消费侧）、[[Agent技能工程纪律]]（评估维度）、[[交付验证与真实性纪律]]（工具交付的验证状态声明）
 - 信息源：Anthropic《Writing tools for agents》（官方/厂商，2026-11-30）
+
+## 反例/边界（偏见审查位，2026-12-15 加）
+
+- 暂无已知反例；反对意见与适用边界待后续任务回填。
