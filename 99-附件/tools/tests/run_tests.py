@@ -543,23 +543,33 @@ def t_counterexamples():
         for n in ("甲纪律", "乙纪律"):
             p = os.path.join(root, "02-通用方法论", n + ".md")
             open(p, "a", encoding="utf-8").write("\n## 反例/边界（偏见审查位，2026-12-15 加）\n\n- 暂无已知反例；反对意见与适用边界待后续任务回填。\n")
-        # 06 lesson：violated_rules 指向甲纪律 #1
+        # 06 lesson：violated_rules 指向甲纪律 #1（S2 frontmatter 源）
         write(root, "06-案例沉淀/Agent教训/误判教训.md",
               "---\ntype: case\nkind: lesson\nupdated: 2026-12-15\ntags: [case]\n"
               "sources: 夹具\nviolated_rules: [02-甲纪律#1]\n---\n# 误判教训\n正文。\n")
+        # 06 lesson S2b 源：正文回血双链引甲纪律（含证据词=机判定）+ 引乙纪律（无证据词=候选）
+        write(root, "06-案例沉淀/Agent教训/回血双链教训.md",
+              "---\ntype: case\nkind: lesson\nupdated: 2026-12-15\ntags: [case]\n"
+              "sources: 夹具\n---\n# 回血双链教训\n- 回血 [[甲纪律]] 规则 1（本次纠错实证，带证据词）。\n"
+              "- 相关 [[乙纪律]]（仅路由引用，行内无证据词）。\n")
         tc = os.path.join(TOOLS, "counterexamples.py")
-        # 报告面：甲有 S1+S2，乙零候选
+        # 报告面：甲有 S1+S2+S2b（可引），乙 S2b 候选 1
         r = sh([sys.executable, tc, root])
-        check("报告面：甲 S1+S2 双源", "甲纪律  S1:1 S2:1" in r[1], r[1])
-        check("报告面：乙零候选保留诚实面", "乙纪律  零候选" in r[1], r[1])
+        line_a = [l for l in r[1].splitlines() if l.startswith("  甲纪律")][0]
+        line_b = [l for l in r[1].splitlines() if l.startswith("  乙纪律")][0]
+        check("报告面：甲 S1+S2 双源", "S1:1 S2:1" in line_a, line_a)
+        check("报告面：甲 S2b 机判定可引", "S2b:1（可引1）" in line_a, line_a)
+        check("报告面：乙 S2b 候选留核源（可引0）", "S2b:1（可引0）" in line_b, line_b)
         # apply 注块
         r = sh([sys.executable, tc, root, "--apply"])
         a = open(os.path.join(root, "02-通用方法论", "甲纪律.md"), encoding="utf-8").read()
         b = open(os.path.join(root, "02-通用方法论", "乙纪律.md"), encoding="utf-8").read()
-        check("apply：甲件注受管块（S1 行锚点 + S2 教训指针）",
-              "<!-- counterexamples-auto:start" in a and "[S2 06 教训]" in a, a[-600:])
-        check("apply：S1 排除 frontmatter（sources 行不命中）", "sources: 夹具（误判口径）" not in a.split("auto:start")[1], a[-600:])
-        check("apply：乙零候选不注块", "counterexamples-auto" not in b, b[-300:])
+        check("apply：甲件注受管块（S1 行锚点 + S2 教训指针 + S2b 机判定行）",
+              "<!-- counterexamples-auto:start" in a and "[S2 06 教训·机判定]" in a and "[S2b 06 教训正文·机判定]" in a, a[-800:])
+        check("apply：S1 排除 frontmatter（sources 行不命中）", "sources: 夹具（误判口径）" not in a.split("auto:start")[1], a[-800:])
+        check("apply：乙 S2b 无证据词行标候选（须核源）",
+              "[S2b 06 教训正文·候选]" in b and "仅路由" in b, b[-600:])
+        check("apply：乙有 S2b 候选即注块（候选也是机读证据，不再是零候选件）", "counterexamples-auto" in b, b[-300:])
         # 幂等：再跑一次 apply 块不翻倍
         r = sh([sys.executable, tc, root, "--apply"])
         a2 = open(os.path.join(root, "02-通用方法论", "甲纪律.md"), encoding="utf-8").read()

@@ -34,6 +34,11 @@ BLOCK_START = "<!-- counterexamples-auto:start"
 BLOCK_END = "<!-- counterexamples-auto:end"
 MAX_S1_PER_FILE = 4  # 每文件正文锚点取前 4 条（全量 31 句分散 27 件，4 条/件封顶防灌占位面）
 MAX_S2B_PER_LESSON = 4  # S2b 每 lesson 至多 4 个 (lesson, 02件) 对（一 lesson 回血多件时封顶防灌）
+# S2b 机判定升格词表（判据先测：全行判据，18 词；「教训」一词标题层过泛不入表。
+# 12-16 基线：minis S2b 109 行 → 命中 70 可机判定 / 39 留候选。邻域±2 行判据（94/109）不采纳：
+# 邻域的词可能属无关行，宁可留候选不硬升格。）
+EV_WORDS = ["回血", "违反", "纠错", "判例", "再命中", "实证", "误判", "误报", "漏判",
+            "假阳", "假阴", "翻车", "事故", "坑", "证伪", "打回", "不成立", "复现"]
 
 
 def fail_closed(root, why):
@@ -76,48 +81,61 @@ def _strip_frontmatter(t):
 
 
 def parse_lesson_body_refs(root, real_02_names):
-    """S2b：06 lesson **正文**里的回血引用 → {目标02短名: [(lesson文件名, 引用片段)]}。
+    """S2b：06 lesson **正文**里的回血引用 → {目标02短名: [(lesson文件名, 引用片段, eligible)]}。
 
     `violated_rules` frontmatter 标注率长期 <10%，但正文大量写着
     「回血 [[02-通用方法论/X|X]] 规则 N」——机读第二源，覆盖面远大于 frontmatter。
     只收指向**该仓 02 层实际存在的文件**的引用（须命中 real_02_names，防 03/04 层或
-    泛指词误路由）；同 lesson 同 02 件只计一次（取首个命中片段）；每 lesson 至多
+    泛指词误路由）；同 lesson 同 02 件只计一次；每 lesson 至多
     MAX_S2B_PER_LESSON 个不同 02 目标（防灌占位面）。
     没有引用就没有候选（不硬凑）：没被任何 lesson 回血提到的 02 件 → S2b 为空。
+    eligible（机判定升格位，12-16 补，去掉「未核实升格」的人工环）：引用所在的**行**含
+    EV_WORDS 证据词（回血/纠错/判例/误报…同片段的行）=该 lesson 是这条规则的反例实证，
+    机判定可直接引；引用行无证据词=仅路由、留「未核实升格」候选。判据先测定版=全行判据
+    （邻域±2 行判据不采纳：邻域词可能属无关行，宁可留候选不硬升格）。
     扫描面=06 层「教训」类子目录（如 Agent教训）；无教训子目录时回退全 06，索引件除外。
     """
-    out = {}
     d06 = sorted(glob.glob(os.path.join(root, "06-*")))
     if not d06:
-        return out
+        return {}
     files = glob.glob(os.path.join(d06[0], "*", "*.md"))
     lesson_files = [f for f in files if "教训" in f]
     if not lesson_files:
         lesson_files = glob.glob(os.path.join(d06[0], "**", "*.md"), recursive=True)
     lesson_files = [f for f in lesson_files
                     if "索引" not in os.path.basename(f) and "graph" not in f]
+    # 第一遍：逐 lesson 逐行扫引用 + 行内证据词 → {short: [(lesson, frag, eligible)]}
+    pairs = {}  # lesson 名 -> [(short, frag, line_elig)]（保序）
     for f in sorted(set(lesson_files)):
         body = _strip_frontmatter(open(f, encoding="utf-8").read())
         ln = os.path.basename(f)
-        found = {}  # short -> 首个片段（保序）
-        for m in re.finditer(r"02-[\w\u4e00-\u9fff]+/([\w\u4e00-\u9fff\-]+)\.md", body):
-            s = m.group(1)
-            if s in real_02_names:
-                found.setdefault(s, m.group(0))
-        for m in re.finditer(r"\[\[([^\[\]|]*)(?:\|[^\[\]]*)?\]\]", body):
-            tgt = m.group(1).strip().split(".md")[0]
-            if "/" in tgt:
-                layer, _, short = tgt.partition("/")
-                if not layer.startswith("02-"):
+        found = {}  # short -> [frag, eligible]（首片段 + 行内命中或）
+        for line in body.splitlines():
+            for m in list(re.finditer(r"02-[\w\u4e00-\u9fff]+/([\w\u4e00-\u9fff\-]+)\.md", line)) \
+                    + list(re.finditer(r"\[\[([^\[\]|]*)(?:\|[^\[\]]*)?\]\]", line)):
+                tgt = m.group(1).strip().split(".md")[0]
+                if "/" in tgt:
+                    layer, _, short = tgt.partition("/")
+                    if not layer.startswith("02-"):
+                        continue
+                else:
+                    short = tgt
+                if short not in real_02_names:
                     continue
-            else:
-                short = tgt
-            if short in real_02_names:
-                found.setdefault(short, m.group(0))
-        for i, (short, frag) in enumerate(found.items()):
+                rec = found.setdefault(short, [m.group(0), False])
+                if any(w in line for w in EV_WORDS):
+                    rec[1] = True
+        if not found:
+            continue
+        pairs.setdefault(ln, [])
+        for i, (short, (frag, elig)) in enumerate(found.items()):
             if i >= MAX_S2B_PER_LESSON:
                 break
-            out.setdefault(short, []).append((ln, frag))
+            pairs[ln].append((short, frag, elig))
+    out = {}
+    for ln, lst in pairs.items():
+        for short, frag, elig in lst:
+            out.setdefault(short, []).append((ln, frag, elig))
     return out
 
 
@@ -166,16 +184,23 @@ def analyze(root):
 def render_block(root_date, r):
     lines = [f"{BLOCK_START} {root_date} 自动生成，可重复运行刷新；条文本体 0 改动 -->"]
     lines.append("")
-    lines.append("### 自动抽取的候选（未核实升格前不得当已证实反例，先核源再引用）")
-    lines.append("")
+    s2b = r.get("s2b", [])
+    if r["s1"] or s2b:
+        lines.append("### 自动抽取的反例证据与候选（本机可引的是带「机判定」的条；「候选」须先核源再引）")
+        lines.append("")
     for no, s in r["s1"]:
-        lines.append(f"- [S1 正文锚点] 本文件 第 {no} 行：「{s[:44]}{'…' if len(s) > 44 else ''}」")
+        lines.append(f"- [S1 正文锚点·机判定] 本文件 第 {no} 行原文含反例词：「{s[:44]}{'…' if len(s) > 44 else ''}」")
     if r["s1"]:
         lines.append(f"- （S1 词表：{'/'.join(STRONG)}；命中取前 {MAX_S1_PER_FILE} 条）")
     for lf, i in r["s2"]:
-        lines.append(f"- [S2 06 教训] 《{lf}》frontmatter violated_rules 显式违反本文件规则 `{i}`（读该 lesson 回血）")
-    for lf, frag in r.get("s2b", []):
-        lines.append(f"- [S2b 06 教训正文] 《{lf}》正文回血引用本文件（「{frag[:40]}」，读该 lesson 核它所纠正的行为）")
+        lines.append(f"- [S2 06 教训·机判定] 《{lf}》frontmatter violated_rules 显式违反本文件规则 `{i}`（读该 lesson 回血）")
+    for lf, frag, elig in s2b:
+        if elig:
+            lines.append(f"- [S2b 06 教训正文·机判定] 《{lf}》正文引用本文件且该 lesson 含反例证据（「{frag[:40]}」），可作反例引该 lesson")
+        else:
+            lines.append(f"- [S2b 06 教训正文·候选] 《{lf}》正文引用本文件（「{frag[:40]}」）——仅路由：该 lesson 与本案相关但引用行无证据词，引前须核源")
+    if s2b:
+        lines.append(f"- （S2b 机判定词表：{'/'.join(EV_WORDS)}，判据=引用所在行同片含词，12-16 判据先测定版）")
     lines.append(BLOCK_END)
     lines.append("")
     return lines
@@ -215,15 +240,17 @@ def main():
     if DO_JSON:
         print(json.dumps([dict(r) for r in recs if r["s1"] or r["s2"] or r.get("s2b")], ensure_ascii=False, indent=1))
         return
-    print(f"[counterexamples] {os.path.basename(os.path.abspath(root))} 反例自动抽取（S1 正文锚点 + S2 教训 frontmatter + S2b 教训正文路由）")
+    print(f"[counterexamples] {os.path.basename(os.path.abspath(root))} 反例自动抽取（S1 正文锚点 + S2 教训 frontmatter + S2b 教训正文路由，分「机判定可引」/「候选须核源」两档）")
     total_s1 = sum(len(r["s1"]) for r in recs)
     total_s2 = sum(len(r["s2"]) for r in recs)
     total_s2b = sum(len(r.get("s2b", [])) for r in recs)
-    print(f"  占位面 02 件 {len(recs)}（含占位句且未人肉回填）；含候选 {withc}；S1 句 {total_s1} / S2 指针 {total_s2} / S2b 回血引用 {total_s2b}")
+    total_elig = sum(1 for r in recs for _, _, e in r.get("s2b", []) if e)
+    print(f"  占位面 02 件 {len(recs)}（含占位句且未人肉回填）；含候选 {withc}；S1 句 {total_s1}（可引）/ S2 指针 {total_s2}（可引）/ S2b 回血引用 {total_s2b}（其中机判定可引 {total_elig}，余 {total_s2b - total_elig} 候选须核源）")
     for r in recs:
         if r["s1"] or r["s2"] or r.get("s2b"):
             tag = ("已注块" if r["has_block"] else "待注块")
-            print(f"  {r['name']}  S1:{len(r['s1'])} S2:{len(r['s2'])} S2b:{len(r.get('s2b', []))} [{tag}]")
+            e = sum(1 for _, _, x in r.get("s2b", []) if x)
+            print(f"  {r['name']}  S1:{len(r['s1'])} S2:{len(r['s2'])} S2b:{len(r.get('s2b', []))}（可引{e}）[{tag}]")
         else:
             print(f"  {r['name']}  零候选（占位句保留，诚实面=本件暂无反例证据）")
     if APPLY:
