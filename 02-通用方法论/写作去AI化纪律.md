@@ -42,3 +42,10 @@ tags: [methodology, writing, style, fidelity, regression]
 ## 反例/边界（偏见审查位，2026-12-15 加）
 
 - 暂无已知反例；反对意见与适用边界待后续任务回填。
+
+<!-- counterexamples-auto:start 2026-12-16 自动生成，可重复运行刷新；条文本体 0 改动 -->
+
+### 自动抽取的候选（未核实升格前不得当已证实反例，先核源再引用）
+
+- [S2b 06 教训正文] 《去AI化示例违反自身保事实规则被自反检抓出.md》正文回血引用本文件（「02-通用方法论/写作去AI化纪律.md」，读该 lesson 核它所纠正的行为）
+<!-- counterexamples-auto:end

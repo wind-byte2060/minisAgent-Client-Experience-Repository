@@ -9,6 +9,10 @@
      假阳/假阴/死文/假绿/假命中/不成立/打回/纠错）的行 → 该件自己的判例句就是它最好的反例证据。
   S2 教训路由：06 lesson 的 frontmatter `violated_rules: [02-X#N, ...]` → 台账 id 映射回目标 02 件 →
      每条都是「立了规则后来违反了」的真教训，信度最高。
+  S2b 教训正文路由（12-16 扩）：`violated_rules` 标注率长期低（<10%），教训正文里大量写着
+     `回血 [[02-通用方法论/X|X]] 规则 N` / `[[X]] 规则 N`——这是机读的第二源。
+     取教训正文中指向 02 层短名（须是该仓 02 层实际存在的文件，裸名形式才收）的引用行，
+     按 (lesson, 02件) 去重，每 lesson 封顶 4 对防灌占位面。没有引用就没有候选，不硬凑。
 
 设计纪律（库内既有判例）：
   - append-only 本体不改：条文正文 0 改动；候选写入的是「反例/边界」节的**受管块**
@@ -29,6 +33,7 @@ PLACEHOLDER = "暂无已知反例"
 BLOCK_START = "<!-- counterexamples-auto:start"
 BLOCK_END = "<!-- counterexamples-auto:end"
 MAX_S1_PER_FILE = 4  # 每文件正文锚点取前 4 条（全量 31 句分散 27 件，4 条/件封顶防灌占位面）
+MAX_S2B_PER_LESSON = 4  # S2b 每 lesson 至多 4 个 (lesson, 02件) 对（一 lesson 回血多件时封顶防灌）
 
 
 def fail_closed(root, why):
@@ -63,10 +68,65 @@ def parse_lesson_lesson_violated(root):
     return out
 
 
+def _strip_frontmatter(t):
+    if t.startswith("---"):
+        e = t.find("\n---", 4)
+        return t[e + 4:] if e >= 0 else ""
+    return t
+
+
+def parse_lesson_body_refs(root, real_02_names):
+    """S2b：06 lesson **正文**里的回血引用 → {目标02短名: [(lesson文件名, 引用片段)]}。
+
+    `violated_rules` frontmatter 标注率长期 <10%，但正文大量写着
+    「回血 [[02-通用方法论/X|X]] 规则 N」——机读第二源，覆盖面远大于 frontmatter。
+    只收指向**该仓 02 层实际存在的文件**的引用（须命中 real_02_names，防 03/04 层或
+    泛指词误路由）；同 lesson 同 02 件只计一次（取首个命中片段）；每 lesson 至多
+    MAX_S2B_PER_LESSON 个不同 02 目标（防灌占位面）。
+    没有引用就没有候选（不硬凑）：没被任何 lesson 回血提到的 02 件 → S2b 为空。
+    扫描面=06 层「教训」类子目录（如 Agent教训）；无教训子目录时回退全 06，索引件除外。
+    """
+    out = {}
+    d06 = sorted(glob.glob(os.path.join(root, "06-*")))
+    if not d06:
+        return out
+    files = glob.glob(os.path.join(d06[0], "*", "*.md"))
+    lesson_files = [f for f in files if "教训" in f]
+    if not lesson_files:
+        lesson_files = glob.glob(os.path.join(d06[0], "**", "*.md"), recursive=True)
+    lesson_files = [f for f in lesson_files
+                    if "索引" not in os.path.basename(f) and "graph" not in f]
+    for f in sorted(set(lesson_files)):
+        body = _strip_frontmatter(open(f, encoding="utf-8").read())
+        ln = os.path.basename(f)
+        found = {}  # short -> 首个片段（保序）
+        for m in re.finditer(r"02-[\w\u4e00-\u9fff]+/([\w\u4e00-\u9fff\-]+)\.md", body):
+            s = m.group(1)
+            if s in real_02_names:
+                found.setdefault(s, m.group(0))
+        for m in re.finditer(r"\[\[([^\[\]|]*)(?:\|[^\[\]]*)?\]\]", body):
+            tgt = m.group(1).strip().split(".md")[0]
+            if "/" in tgt:
+                layer, _, short = tgt.partition("/")
+                if not layer.startswith("02-"):
+                    continue
+            else:
+                short = tgt
+            if short in real_02_names:
+                found.setdefault(short, m.group(0))
+        for i, (short, frag) in enumerate(found.items()):
+            if i >= MAX_S2B_PER_LESSON:
+                break
+            out.setdefault(short, []).append((ln, frag))
+    return out
+
+
 def analyze(root):
     root = os.path.abspath(root)
     d02 = l02_dir(root)
     lessons = parse_lesson_lesson_violated(root)
+    real_02_names = {os.path.basename(x)[:-3] for x in glob.glob(os.path.join(d02, "*.md"))}
+    body_refs = parse_lesson_body_refs(root, real_02_names)
     recs = []
     for f in sorted(glob.glob(os.path.join(d02, "*.md"))):
         t = open(f, encoding="utf-8").read()
@@ -98,8 +158,9 @@ def analyze(root):
             if len(s1) >= MAX_S1_PER_FILE:
                 break
         s2 = lessons.get(name, [])
-        recs.append(dict(file=f, name=name, s1=s1, s2=s2, has_block=BLOCK_START in t))
-    return recs, len([r for r in recs if r["s1"] or r["s2"]])
+        s2b = body_refs.get(name, [])
+        recs.append(dict(file=f, name=name, s1=s1, s2=s2, s2b=s2b, has_block=BLOCK_START in t))
+    return recs, len([r for r in recs if r["s1"] or r["s2"] or r["s2b"]])
 
 
 def render_block(root_date, r):
@@ -113,6 +174,8 @@ def render_block(root_date, r):
         lines.append(f"- （S1 词表：{'/'.join(STRONG)}；命中取前 {MAX_S1_PER_FILE} 条）")
     for lf, i in r["s2"]:
         lines.append(f"- [S2 06 教训] 《{lf}》frontmatter violated_rules 显式违反本文件规则 `{i}`（读该 lesson 回血）")
+    for lf, frag in r.get("s2b", []):
+        lines.append(f"- [S2b 06 教训正文] 《{lf}》正文回血引用本文件（「{frag[:40]}」，读该 lesson 核它所纠正的行为）")
     lines.append(BLOCK_END)
     lines.append("")
     return lines
@@ -122,7 +185,7 @@ def apply(root, recs, date):
     d02 = os.path.dirname(recs[0]["file"]) if recs else None
     n = 0
     for r in recs:
-        if not (r["s1"] or r["s2"]):
+        if not (r["s1"] or r["s2"] or r.get("s2b")):
             continue
         t = open(r["file"], encoding="utf-8").read()
         # 幂等：先删旧受管块再插新块（块本身是派生面，可刷新；占位句保留）
@@ -150,16 +213,17 @@ def main():
     root = rest[0] if rest else "."
     recs, withc = analyze(root)
     if DO_JSON:
-        print(json.dumps([dict(r) for r in recs if r["s1"] or r["s2"]], ensure_ascii=False, indent=1))
+        print(json.dumps([dict(r) for r in recs if r["s1"] or r["s2"] or r.get("s2b")], ensure_ascii=False, indent=1))
         return
-    print(f"[counterexamples] {os.path.basename(os.path.abspath(root))} 反例自动抽取（S1 正文锚点 + S2 教训路由）")
+    print(f"[counterexamples] {os.path.basename(os.path.abspath(root))} 反例自动抽取（S1 正文锚点 + S2 教训 frontmatter + S2b 教训正文路由）")
     total_s1 = sum(len(r["s1"]) for r in recs)
     total_s2 = sum(len(r["s2"]) for r in recs)
-    print(f"  占位面 02 件 {len(recs)}（含占位句且未人肉回填）；含候选 {withc}；S1 句 {total_s1} / S2 指针 {total_s2}")
+    total_s2b = sum(len(r.get("s2b", [])) for r in recs)
+    print(f"  占位面 02 件 {len(recs)}（含占位句且未人肉回填）；含候选 {withc}；S1 句 {total_s1} / S2 指针 {total_s2} / S2b 回血引用 {total_s2b}")
     for r in recs:
-        if r["s1"] or r["s2"]:
+        if r["s1"] or r["s2"] or r.get("s2b"):
             tag = ("已注块" if r["has_block"] else "待注块")
-            print(f"  {r['name']}  S1:{len(r['s1'])} S2:{len(r['s2'])} [{tag}]")
+            print(f"  {r['name']}  S1:{len(r['s1'])} S2:{len(r['s2'])} S2b:{len(r.get('s2b', []))} [{tag}]")
         else:
             print(f"  {r['name']}  零候选（占位句保留，诚实面=本件暂无反例证据）")
     if APPLY:

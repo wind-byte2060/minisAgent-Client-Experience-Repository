@@ -44,7 +44,7 @@ tags: [methodology, 脚本工程, fail-closed, 破坏性操作, 判定]
 
 - 暂无已知反例；反对意见与适用边界待后续任务回填。
 
-<!-- counterexamples-auto:start 2026-12-15 自动生成，可重复运行刷新；条文本体 0 改动 -->
+<!-- counterexamples-auto:start 2026-12-16 自动生成，可重复运行刷新；条文本体 0 改动 -->
 
 ### 自动抽取的候选（未核实升格前不得当已证实反例，先核源再引用）
 
@@ -54,5 +54,9 @@ tags: [methodology, 脚本工程, fail-closed, 破坏性操作, 判定]
 - （S1 词表：证伪/反转/撤销/翻车/误判/误报/漏判/假阳/假阴/死文/假绿/假命中/不成立/打回/纠错；命中取前 4 条）
 - [S2 06 教训] 《机检面自保三缺口同步作用域漏类型校验器口径误判总闸覆盖面不映射不变量.md》frontmatter violated_rules 显式违反本文件规则 `02-判定型脚本的fail-closed纪律#6`（读该 lesson 回血）
 - [S2 06 教训] 《自建机检面三缺陷子串假通过定义自指子号漏抽.md》frontmatter violated_rules 显式违反本文件规则 `02-判定型脚本的fail-closed纪律#6`（读该 lesson 回血）
+- [S2b 06 教训正文] 《Obsidian图谱幽灵节点空文件.md》正文回血引用本文件（「[[判定型脚本的fail-closed纪律]]」，读该 lesson 核它所纠正的行为）
+- [S2b 06 教训正文] 《py工具链审计发现判定脚本假绿默认路径与断链口径漂移.md》正文回血引用本文件（「[[02-通用方法论/判定型脚本的fail-closed纪律|判定型脚本的fai」，读该 lesson 核它所纠正的行为）
+- [S2b 06 教训正文] 《外部审计py工具链12项处置与出包文档漂移.md》正文回血引用本文件（「[[判定型脚本的fail-closed纪律]]」，读该 lesson 核它所纠正的行为）
 <!-- counterexamples-auto:end
+
 
