@@ -57,7 +57,9 @@ def norm(s):
 
 
 def fp(text):
-    return hashlib.sha1(norm(text)[:60].encode("utf-8")).hexdigest()[:12]
+    # 12-16 外部审计批：指纹取**全文**归一化 sha1 前 16 hex（旧取前 60 字：相似开头条目必撞指纹，
+    # 跨重排追踪把两条不同规则当同一条=静默错并）。
+    return hashlib.sha1(norm(text).encode("utf-8")).hexdigest()[:16]
 
 
 def parse02(text):
@@ -250,8 +252,14 @@ out = {"generated": __import__("datetime").datetime.now().isoformat(timespec="se
        "cold_files": cold,
        "refs_oob": refs_oob, "refs_orphan": refs_orphan, "refs_ambig": refs_ambig, "issues": issues,
        "title_dup": {t: sorted(v) for t, v in title_dup.items()}}
-json.dump(out, open(os.path.join(ROOT, "rule_ledger.json"), "w", encoding="utf-8"),
-          ensure_ascii=False, indent=1)
+# 12-16 外部审计批 P2：派生物写盘走 临时文件 + os.replace 原子替换（半截 JSON 不会留在台账路径上）
+_ledger_path = os.path.join(ROOT, "rule_ledger.json")
+_tmp = _ledger_path + ".tmp"
+with open(_tmp, "w", encoding="utf-8") as _f:
+    json.dump(out, _f, ensure_ascii=False, indent=1)
+    _f.flush()
+    os.fsync(_f)
+os.replace(_tmp, _ledger_path)
 
 if not QUIET:
     print(f"[rule_ledger] 台账 {len(entries)} 条（02={out['by_layer']['02']} / 03={out['by_layer']['03']} / 04={out['by_layer']['04']}）")

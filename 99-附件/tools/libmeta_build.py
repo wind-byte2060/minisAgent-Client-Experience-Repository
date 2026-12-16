@@ -72,15 +72,17 @@ for rel in files:
         in_refs.setdefault(t,set()).add(rel)
 
 # ---- 06 lesson 回血统计（机械判据 ③ 的数据源） ----
+# 12-16 外部审计批 P2-G：旧判据 `lb in text`（正文子串）把「某篇恰好提到另一篇的文件名」
+# 当成引用关系（同名短名歧义 + 每件 × 全 lesson O(n×m)）。改口径=只认真实双链（out_links，
+# 与断链检查同一 link_re 解析面）；正文提及不再是引用证据（提及≠引用，可追溯原则）。
+# 键方向与旧版一致：lesson_hits[文件] = 该文件 out_links 指向的 06 lesson 清单。
 lessons = sorted([r for r in files if r.startswith("06-案例沉淀/Agent教训/")])
+lesson_by_bname = {os.path.splitext(os.path.basename(L))[0]: L for L in lessons}
 lesson_hits = {}
 for rel in files:
-    text=files[rel]["text"]  # F12：复用 frontmatter 段缓存，不再重复读
-    for L in lessons:
-        lb=os.path.splitext(os.path.basename(L))[0]
-        # 该 06 lesson 是否（双链或正文）引用了 rel
-        if lb in out_links.get(rel,[]) or lb in text:
-            lesson_hits.setdefault(rel,[]).append(L)
+    refs = sorted(lesson_by_bname[lb] for lb in out_links.get(rel, []) if lb in lesson_by_bname)
+    if refs:
+        lesson_hits[rel] = refs
 
 # ---- 断链检查（同 §5，作用域=策展层） ----
 bad=[]

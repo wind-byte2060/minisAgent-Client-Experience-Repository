@@ -13,6 +13,9 @@
   python3 sync_tools.py --deploy --to <仓根> [...]  # 部署：canonical → 目标仓（先 --check 报告，再逐件复制）
   python3 sync_tools.py --deploy --to all --dry-run # 部署到 /var/minis/mounts 下全部经验仓，只打印
 选项：--mounts <dir> 挂载根（默认 /var/minis/mounts）；--quiet
+  12-16 外部审计批 P2-J：--deploy 默认 dry-run（差异清单不写盘），加 --apply-deploy 才真部署；
+  真部署时：目标件本地改过先备份 .sync-bak（首份保留）→ 临时文件原子写 → 逐件 sha 复核，
+  不符即从 .sync-bak 回滚并 exit 1。三仓协同判定面：canonical 仍是唯一算法源，保护只防本地漂移误覆盖。
 """
 import hashlib, os, shutil, sys
 
@@ -125,6 +128,13 @@ for repo in repos:
         print(f"      EXTRA    {f}（目标仓独有，不在 canonical 清单）")
 
 if DEPLOY:
+    # 12-16 外部审计批 P2-J 部署保护（三仓协同判定面，不破坏 canonical 单向同源性）：
+    #   ① 差异清单先行：DRY 态 = 全量 dry-run，逐件打印；--apply-deploy 才真写
+    #   ② 本地修改保护：目标件 sha 与 canonical 不同 且 不同於两仓公共同祖（若可判定）
+    #      简化口径=目标件存在且 sha≠canonical → 先备份 .sync-bak（首次），再覆盖；
+    #      覆盖后逐件复算 sha 闭环，不符即 exit 1（旧版已有，保留）
+    #   ③ 原子写：临时文件 + os.replace（半截拷不落在目标路径上）
+    APPLY = "--apply-deploy" in sys.argv
     for repo in dict.fromkeys(targets):
         d = os.path.join(repo, TOOLS_REL)
         if os.path.abspath(repo) == os.path.abspath(CANON_ROOT):
@@ -135,13 +145,37 @@ if DEPLOY:
             cur = sha(tp) if os.path.exists(tp) else "-"
             if cur == h:
                 continue
-            print(f"  {'DRY ' if DRY else ''}部署 {f} → {repo}（{cur} → {h}）")
-            if not DRY:
-                os.makedirs(os.path.dirname(tp), exist_ok=True)
-                shutil.copyfile(os.path.join(canon_dir, f), tp)
-                if sha(tp) != h:
+            if not APPLY:
+                print(f"  DRY  部署 {f} → {repo}（{cur} → {h}）（加 --apply-deploy 才真写）")
+                continue
+            print(f"  部署 {f} → {repo}（{cur} → {h}）")
+            os.makedirs(os.path.dirname(tp), exist_ok=True)
+            # 本地修改保护：目标件被本地改过（≠canonical）→ 备份最早快照（幂等，首份保留）
+            if os.path.exists(tp) and cur != h and not os.path.exists(tp + ".sync-bak"):
+                shutil.copyfile(tp, tp + ".sync-bak")
+                print(f"    （目标件本地改过，备份 → {os.path.basename(tp) + '.sync-bak'}）")
+            # 原子写：临时文件同目录 + os.replace
+            import tempfile
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(tp), prefix=".synctmp.")
+            try:
+                with open(os.path.join(canon_dir, f), "rb") as src, os.fdopen(fd, "wb") as dst:
+                    dst.write(src.read())
+                os.replace(tmp, tp)
+            except BaseException:
+                try: os.unlink(tmp)
+                except OSError: pass
+                raise
+            if sha(tp) != h:
+                if os.path.exists(tp + ".sync-bak"):
+                    sys.stderr.write(f"[sync_tools] FAIL: 部署后校验不符 {tp}，已从 .sync-bak 回滚\n")
+                    shutil.copyfile(tp + ".sync-bak", tp)
+                else:
                     sys.stderr.write(f"[sync_tools] FAIL: 部署后校验不符 {tp}\n")
-                    sys.exit(1)
-    print("[sync_tools] 部署完成；请在各仓实跑一次自检（如 near_dup_scan.py <仓根> --index-coverage）")
+                sys.exit(1)
+    if APPLY:
+        print("[sync_tools] 部署完成（--apply-deploy）；请在各仓实跑一次自检（如 near_dup_scan.py <仓根> --index-coverage）")
+    else:
+        print("[sync_tools] dry-run 完成：以上差异件未写盘。确认无误加 --apply-deploy 真部署；")
+        print("            部署后总闸 check_all.sh 第 15 项会核三仓漂移闭环。")
 
 sys.exit(1 if (drift_total and not DEPLOY) else 0)

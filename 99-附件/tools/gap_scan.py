@@ -11,9 +11,11 @@ import os, re, sys, collections
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 LAYERS = ["00-首页", "01-用户画像", "02-通用方法论", "03-领域规则", "04-任务工作流", "05-项目档案", "06-案例沉淀"]
 
+SKIP_DIRS = {".git", ".obsidian", ".trash", ".check_baseline"}
 def mds(d):
     out = []
-    for r, _ds, fs in os.walk(d):
+    for r, ds, fs in os.walk(d):
+        ds[:] = [x for x in ds if x not in SKIP_DIRS]   # 12-16：统一扫描作用域（防 .git 内 md 进判据面）
         for f in fs:
             if f.endswith(".md"):
                 out.append(os.path.join(r, f))
@@ -131,7 +133,8 @@ for L in LAYERS:
         issues["C 有文件但未登记"].append(f"{L}: {len(orphan)} 件 {orphan[:6]}{' …' if len(orphan) > 6 else ''}")
 
 # ---------- D. 时间轴断点（日志连续 + 档案时间线） ----------
-memlog = "/var/minis/memory"
+# 12-16 外部审计批：记忆日志路径不再写死（环境差异面）；GAP_MEMLOG 可配，缺省 /var/minis/memory
+memlog = os.environ.get("GAP_MEMLOG", "/var/minis/memory")
 if os.path.isdir(memlog):
     days = sorted(re.findall(r"(\d{4}-\d{2}-\d{2})\.md", " ".join(os.listdir(memlog))))
     if len(days) >= 2:

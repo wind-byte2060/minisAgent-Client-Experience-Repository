@@ -129,6 +129,22 @@ def main():
                 mf.write(f'sweep v3 clean @ {time.strftime("%Y-%m-%d %H:%M:%S")} vault={root}\n')
                 for i in clean_list:
                     src = os.path.join(root, i)
+                    # 12-16 外部审计批 TOCTOU 面收窄：移动前逐件二次复核——
+                    # 仍顶层存在、仍未被 git 跟踪、仍全空壳（分级与执行之间可能有人/进程介入）
+                    r2 = git(root, 'ls-files', '-z')
+                    still_tracked = i.encode() in {x for x in r2.stdout.split(b'\0') if x}
+                    import time as _t2
+                    still_empty = True
+                    if os.path.isdir(src):
+                        still_empty = not any(os.path.getsize(os.path.join(dp,f))>0
+                                               for dp,_dn,fn in os.walk(src) for f in fn)
+                    elif not os.path.exists(src):
+                        still_empty = False
+                    else:
+                        still_empty = os.path.getsize(src) == 0
+                    if still_tracked or not still_empty:
+                        print(f'[guard] {i} 复核不过（新被跟踪或有内容），跳过该件，其余照常')
+                        continue
                     base = i + ('.dir' if os.path.isdir(src) else '')
                     dst = os.path.join(trash, base)
                     while os.path.exists(dst):

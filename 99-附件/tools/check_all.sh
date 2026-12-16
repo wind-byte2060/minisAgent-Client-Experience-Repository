@@ -16,14 +16,38 @@
 # 退出码：0 全绿；1 有 FAIL；2 环境/库根不可识别（fail-closed，绝不静默 0）
 set -u
 
-ROOT="${1:-$(pwd)}"
-STRICT=""; FAST=""
+# 参数解析（12-16 外部审计批）：开关参数与位置参数分离——
+# 旧写法 ROOT="${1:-$(pwd)}" 会把 `sh check_all.sh --strict` 的 --strict 当成根目录，
+# 且 `sh check_all.sh --fast <真仓>` 会静默回落到 CWD 检查**另一个仓**（假绿路径）。
+# 现口径：唯一位置参数=vault 根（缺省 CWD）；未知参数 FAIL-CLOSED exit 2，绝不回落。
+ROOT_SET=0; STRICT=""; FAST=""
+ROOT="$(pwd)"
 for a in "$@"; do
-  [ "$a" = "--strict" ] && STRICT="--strict"
-  [ "$a" = "--fast" ] && FAST="1"
+  case "$a" in
+    --strict) STRICT="--strict" ;;
+    --fast)   FAST="1" ;;
+    -*) echo "[check_all] FAIL-CLOSED: 未知参数 $a（合法开关只有 --strict / --fast）" >&2; exit 2 ;;
+    *)  if [ "$ROOT_SET" = "1" ]; then
+          echo "[check_all] FAIL-CLOSED: 位置参数（vault 根）只接受一个: 已见 '$ROOT'，又见 '$a'" >&2; exit 2
+        fi
+        ROOT="$a"; ROOT_SET=1 ;;
+  esac
 done
-[ "$ROOT" = "--strict" ] || [ "$ROOT" = "--fast" ] && ROOT="$(pwd)"
 cd "$ROOT" || { echo "[check_all] FAIL-CLOSED: 无法进入 $ROOT"; exit 2; }
+
+# 子进程统一超时（12-16 P1-B）：工具自测与内部子进程无超时 = 挂起就无限等。
+# 单步默认 300s，CHECK_STEP_TIMEOUT 可改（秒）；timeout 不可用时降级直跑并报 WARN。
+STEP_TIMEOUT="${CHECK_STEP_TIMEOUT:-300}"
+have_timeout=0
+command -v timeout >/dev/null 2>&1 && have_timeout=1
+run_step() {  # run_step <脚本> [args...]；输出继承，退出码透传
+  if [ "$have_timeout" = "1" ]; then
+    timeout "$STEP_TIMEOUT" python3 "$@"
+  else
+    echo "[check_all] WARN: timeout 命令不可用，子进程无超时保护"
+    python3 "$@"
+  fi
+}
 
 TOOLS="$ROOT/99-附件/tools"
 if [ ! -d "$TOOLS" ]; then
@@ -85,7 +109,7 @@ row() {  # $1=name $2=status $3=detail
 if [ -n "${CHECK_IN_TESTS:-}" ]; then
   row "工具自测" SKIP "CHECK_IN_TESTS=1（嵌套）"
 elif [ -f "$TOOLS/tests/run_tests.py" ]; then
-  OUT=$($PY "$TOOLS/tests/run_tests.py" 2>&1); RC=$?
+  OUT=$(run_step "$TOOLS/tests/run_tests.py" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then row "工具自测" PASS "$(echo "$OUT" | grep -c PASS) 项断言"; else
     row "工具自测" FAIL "$(echo "$OUT" | grep FAIL | head -3 | tr '\n' ';')"; fi
 else
@@ -93,7 +117,7 @@ else
 fi
 
 # ---- 2. 草稿禁推门禁（条文层须 0 命中）----
-OUT=$($PY "$TOOLS/gate_scan.py" "$ROOT" 2>&1); RC=$?
+OUT=$(run_step "$TOOLS/gate_scan.py" "$ROOT" 2>&1); RC=$?
 HIT=$(echo "$OUT" | sed -n 's/.*条文层总命中: *\([0-9]*\).*/\1/p' | tail -1)
 [ -z "$HIT" ] && HIT="?"
 if [ $RC -ne 0 ]; then row "草稿禁推" FAIL "exit=$RC"
@@ -102,7 +126,7 @@ else row "草稿禁推" FAIL "条文层 $HIT 命中"; fi
 
 # ---- 3. 元数据模式 ----
 if [ -f "$TOOLS/schema_check.py" ]; then
-  OUT=$($PY "$TOOLS/schema_check.py" "$ROOT" $STRICT 2>&1); RC=$?
+  OUT=$(run_step "$TOOLS/schema_check.py" "$ROOT" $STRICT 2>&1); RC=$?
   ERR_WARN=$(echo "$OUT" | grep -E '^(WARN|ERROR) ')
   ERR_WARN_SUM=$(echo "$OUT" | tail -1 | sed 's/.*ERROR=/ERROR=/')
   if [ $RC -eq 0 ]; then row "元数据模式" PASS "$ERR_WARN_SUM"; else row "元数据模式" FAIL "$ERR_WARN_SUM"; fi
@@ -111,7 +135,7 @@ else
 fi
 
 # ---- 4. 索引健康（宽行 + 双写双链）----
-OUT=$($PY "$TOOLS/near_dup_scan.py" "$ROOT" --index-health 2>&1); RC=$?
+OUT=$(run_step "$TOOLS/near_dup_scan.py" "$ROOT" --index-health 2>&1); RC=$?
 WIDE=$(echo "$OUT" | grep -c '^REVIEW-WIDE')
 DUP=$(echo "$OUT" | grep -c '^BROKEN-DUPLINK')
 RL=$(echo "$OUT" | grep -c '^REVIEW-LINK')
@@ -120,12 +144,12 @@ elif [ "$WIDE" = "0" ] && [ "$DUP" = "0" ]; then row "索引健康" PASS "宽行
 else row "索引健康" FAIL "宽行 $WIDE / 双写 $DUP（REVIEW-LINK $RL）"; fi
 
 # ---- 5. 索引覆盖 ----
-OUT=$($PY "$TOOLS/near_dup_scan.py" "$ROOT" --index-coverage 2>&1); RC=$?
+OUT=$(run_step "$TOOLS/near_dup_scan.py" "$ROOT" --index-coverage 2>&1); RC=$?
 if [ $RC -eq 0 ]; then row "索引覆盖" PASS "$(echo "$OUT" | tail -1)"; else
   row "索引覆盖" FAIL "$(echo "$OUT" | grep '^MISSING-INDEX' | head -3 | tr '\n' ';')"; fi
 
 # ---- 6. 同题近重复（只作趋势，人不判不阻断则记超时提示）----
-OUT=$($PY "$TOOLS/near_dup_scan.py" "$ROOT" 2>&1); RC=$?
+OUT=$(run_step "$TOOLS/near_dup_scan.py" "$ROOT" 2>&1); RC=$?
 SUS=$(echo "$OUT" | sed -n 's/^suspect pairs: *\([0-9]*\).*/\1/p' | tail -1)
 [ -z "$SUS" ] && SUS="?"
 if [ $RC -ne 0 ]; then row "近重复" FAIL "exit=$RC"
@@ -133,7 +157,7 @@ elif [ "$SUS" = "0" ]; then row "近重复" PASS "suspect 0"
 else row "近重复" FAIL "suspect $SUS"; fi
 
 # ---- 7. 规则台账（重号 / 越界引用 / 孤儿引用）----
-OUT=$($PY "$TOOLS/rule_ledger.py" "$ROOT" 2>&1); RC=$?
+OUT=$(run_step "$TOOLS/rule_ledger.py" "$ROOT" 2>&1); RC=$?
 UNITS=$(echo "$OUT" | sed -n 's/.*台账 \([0-9]*\) 条.*/\1/p' | tail -1)
 BAD=$(echo "$OUT" | grep -cE '^(DUP-NO|REF-OOB|ORPHAN-REF)')
 AMB=$(echo "$OUT" | grep -cE '^AMBIG-REF')
@@ -143,7 +167,7 @@ else row "规则台账" FAIL "$BAD 处缺陷"; fi
 
 # ---- 8. 元数据缓存重建 ----
 if [ -f "$TOOLS/libmeta_build.py" ]; then
-  OUT=$($PY "$TOOLS/libmeta_build.py" 2>&1); RC=$?
+  OUT=$(run_step "$TOOLS/libmeta_build.py" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then row "libmeta 重建" PASS "ok"; else row "libmeta 重建" FAIL "$(echo "$OUT" | tail -2 | tr '\n' ';')"; fi
 else
   row "libmeta 重建" FAIL "缺 libmeta_build.py"
@@ -163,7 +187,7 @@ fi
 if [ -f "$TOOLS/kb_index.py" ]; then
   if [ -n "$FAST" ]; then row "检索面" SKIP "--fast"
   else
-    OUT=$($PY "$TOOLS/kb_index.py" build "$ROOT" 2>&1); RC=$?
+    OUT=$(run_step "$TOOLS/kb_index.py" build "$ROOT" 2>&1); RC=$?
     if [ $RC -eq 0 ]; then row "检索面" PASS "build 自检过"; else
       row "检索面" FAIL "$(echo "$OUT" | tail -1)"; fi
   fi
@@ -171,14 +195,14 @@ fi
 
 # ---- 11. 幽灵壳（顶层未跟踪空壳）----
 if [ -f "$TOOLS/ghost_shell_sweep.py" ]; then
-  OUT=$($PY "$TOOLS/ghost_shell_sweep.py" "$ROOT" 2>&1); RC=$?
+  OUT=$(run_step "$TOOLS/ghost_shell_sweep.py" "$ROOT" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then row "幽灵壳" PASS "无空壳"
   else row "幽灵壳" FAIL "$(echo "$OUT" | grep -E 'CLEAN|REVIEW|NESTED|FAIL' | head -3 | tr '\n' ';')"; fi
 fi
 
 # ---- 12. 规则路由（触发层：任务描述能否落到规则上）----
 if [ -f "$TOOLS/rule_router.py" ] && [ -f "$ROOT/rule_ledger.json" ]; then
-  RS=$($PY "$TOOLS/rule_router.py" stats "$ROOT" 2>/dev/null || $PY "$TOOLS/rule_router.py" stats 2>&1)
+  RS=$(run_step "$TOOLS/rule_router.py" stats "$ROOT" 2>/dev/null || run_step "$TOOLS/rule_router.py" stats 2>&1)
   if echo "$RS" | grep -q '^units='; then
     row "规则路由" PASS "$(echo "$RS" | head -1 | cut -c1-46)"
   else row "规则路由" FAIL "stats 失败"; fi
@@ -188,7 +212,7 @@ fi
 
 # ---- 13. 违规反馈（规则命中率：哪几条立了等于没立）----
 if [ -f "$TOOLS/violation_stats.py" ]; then
-  VOUT=$($PY "$TOOLS/violation_stats.py" --root "$ROOT" 2>&1); RC=$?
+  VOUT=$(run_step "$TOOLS/violation_stats.py" --root "$ROOT" 2>&1); RC=$?
   VSUM=$(echo "$VOUT" | head -1 | sed 's/\[violation_stats\] //')
   if [ $RC -ne 0 ]; then row "违规反馈" FAIL "存在 BAD-REF（规则 id 失联）"
   else row "违规反馈" PASS "$VSUM"; fi
@@ -196,7 +220,7 @@ fi
 
 # ---- 14. 断层扫描（结构不连续性：编号缺号/锚点越界/索引双向/案例计数；D 类日期断档为 INFO 不判定）----
 if [ -f "$TOOLS/gap_scan.py" ]; then
-  GOUT=$($PY "$TOOLS/gap_scan.py" "$ROOT" 2>&1); RC=$?
+  GOUT=$(run_step "$TOOLS/gap_scan.py" "$ROOT" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then
     row "断层扫描" PASS "无阻断断层（A/B/C/E 全清，D 类日期断档仅 INFO）"
   else
@@ -206,14 +230,14 @@ fi
 
 # ---- 15. 三仓工具同步（仅 canonical 仓跑）----
 if [ -f "$TOOLS/generate_graph.py" ] && [ -f "$TOOLS/sync_tools.py" ]; then
-  OUT=$($PY "$TOOLS/sync_tools.py" --check --quiet 2>&1); RC=$?
+  OUT=$(run_step "$TOOLS/sync_tools.py" --check --quiet 2>&1); RC=$?
   if [ $RC -eq 0 ]; then row "三仓同步" PASS "canonical 无漂移"
   else row "三仓同步" FAIL "$(echo "$OUT" | head -3 | tr '\n' ';')"; fi
 fi
 
 # ---- 16. 偏见面度量（bias_scan，12-15 偏见审查批；度量不判定，只测结构不裁内容）----
 if [ -f "$TOOLS/bias_scan.py" ]; then
-  BOUT=$($PY "$TOOLS/bias_scan.py" "$ROOT" 2>&1); RC=$?
+  BOUT=$(run_step "$TOOLS/bias_scan.py" "$ROOT" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then
     BINFO=$(echo "$BOUT" | rg '^[ \t]*[A-E] ' | tr '\n' '；')
     row "偏见面度量" PASS "$BINFO（度量面，非判定项）"
@@ -224,7 +248,7 @@ fi
 
 # ---- 17. 反例新鲜度（counterexamples 报告面；12-15 自动化批加。判定=新鲜度，写动作由 agent 跑 --apply 承接）----
 if [ -f "$TOOLS/counterexamples.py" ]; then
-  COUT=$($PY "$TOOLS/counterexamples.py" "$ROOT" 2>&1); RC=$?
+  COUT=$(run_step "$TOOLS/counterexamples.py" "$ROOT" 2>&1); RC=$?
   if [ $RC -eq 0 ]; then
     PENDING=$(echo "$COUT" | rg -c '\[待注块\]' || true)
     if [ "${PENDING:-0}" -gt 0 ]; then

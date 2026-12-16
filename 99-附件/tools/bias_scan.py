@@ -55,7 +55,19 @@ def main(argv):
     root = os.getcwd()
     query = None
     as_json = "--json" in argv
-    args = [a for a in argv if not a.startswith("--")]
+    # 12-16 外部审计批：--query 的值须从位置参数面剔除（旧写法 query 值不以 -- 开头
+    # 会被当成仓根 → 缺仓根时误 FAIL-CLOSED exit 2；--json 无值不受影响）
+    skip_next = False
+    args = []
+    for a in argv:
+        if skip_next:
+            skip_next = False
+            continue
+        if a == "--query":
+            skip_next = True
+            continue
+        if not a.startswith("--"):
+            args.append(a)
     if args:
         root = os.path.abspath(args[0])
     if "--query" in argv:

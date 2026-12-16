@@ -69,10 +69,24 @@ def build(root):
     if not files:
         die("库根识别但 01–06 无 .md，拒绝建空索引", 2)
 
+    # 12-16 外部审计批 P1-A：事务式重建——先建临时库、跑完全程自检后才原子替换；
+    # 中途任何 die 都不动旧 db（旧可用版本保活）。die 前清 .tmp 残骸（下次重开即崩的面）。
     dbpath = os.path.join(root, DB)
-    if os.path.exists(dbpath):
-        os.remove(dbpath)
-    con = sqlite3.connect(dbpath)
+    tmp = dbpath + ".tmp"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    try:
+      _build_inner(root, files, dbpath, tmp)
+    except SystemExit:
+        # 读文件失败/自检不过等 die 面：清 tmp 残骸后原路退出（旧 db 未动）
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+def _build_inner(root, files, dbpath, tmp):
+    con = sqlite3.connect(tmp)
     con.execute("CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE)")
     con.execute("CREATE VIRTUAL TABLE fts USING fts5(kwd, bgram)")
     con.execute("CREATE TABLE meta (root TEXT, built_at REAL, nfiles INTEGER)")
@@ -118,8 +132,10 @@ def build(root):
         if rid_mid not in tcache.get(kw1, set()):
             ok = False
     if not ok:
-        die(f"自检失败: 自词回搜未达标 {mid} → FTS 配置异常", 4)
+        die(f"自检失败: 自词回搜未达标 {mid} → FTS 配置异常（旧 db 未动）", 4)
+    con.commit()
     con.close()
+    os.replace(tmp, dbpath)   # 原子替换：自检通过才换；die 走不到这里，旧 db 保活
     print(f"[kb_index] build ok: {len(files)} files → {dbpath}")
 
 

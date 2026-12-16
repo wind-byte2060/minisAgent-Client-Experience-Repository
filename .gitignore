@@ -40,3 +40,10 @@ rule_ledger.json
 
 # check_all WARN delta 基线（本机件，不入库；12-14 delta 面，重跑 check_all.sh 自动重建）
 .check_baseline/
+
+# counterexamples --apply 的原文件备份（12-16 P2-I 回滚面；原件即本体，.bak 不入库）
+
+*.bak
+
+# 三仓工具同步部署前的本地备份（12-16 P2-J 回滚面；canonical 为唯一算法源，备份不入库）
+*.sync-bak

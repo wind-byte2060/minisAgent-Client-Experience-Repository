@@ -295,37 +295,53 @@ def match(entries, q, top=5, explain=False, threshold=None, root=None, jurisdict
 
 
 def main(argv):
-    if not argv or argv[0] in ("-h", "--help"):
-        sys.stderr.write(__doc__)
-        return 2
-    cmd = argv[0]
-    root = os.getcwd()
-    top = 5
-    explain = "--explain" in argv
-    threshold = None
-    if "--root" in argv:
-        root = os.path.abspath(argv[argv.index("--root") + 1])
-    if "--top" in argv:
-        top = int(argv[argv.index("--top") + 1])
-    if "--threshold" in argv:
-        threshold = float(argv[argv.index("--threshold") + 1])
-    jurisdiction = None
-    if "--jurisdiction" in argv:
-        jurisdiction = argv[argv.index("--jurisdiction") + 1].strip().lower()
-    query = " ".join(a for i, a in enumerate(argv[1:], 1)
-                     if not a.startswith("--") and
-                     (i < 2 or argv[i - 1] not in ("--root", "--top", "--threshold")))
+    # 12-16 外部审计批 P2-C：参数解析改 argparse——
+    # 旧写法 `jp`（--jurisdiction 值）会被拼进查询文本、`--threshold nan` 绕过阈值门、
+    # `--top -3` 静默走零命中分支。现在 flag 值不再进查询词，类型与取值范围显式校验。
+    import argparse
+    import math as _math
+    ap = argparse.ArgumentParser(prog="rule_router.py")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("match")
+    m.add_argument("query", nargs="+", help="任务描述（flag 值不会混进来）")
+    m.add_argument("--root", default=".")
+    m.add_argument("--top", type=int, default=5)
+    m.add_argument("--threshold", type=float, default=None)
+    m.add_argument("--jurisdiction", default=None)
+    m.add_argument("--explain", action="store_true")
+    st = sub.add_parser("stats")
+    # check_all 以 `stats <vault根>` 位置参调用（12-16 外部审计批 P2-C 修参数解析时的回归面）：
+    # 位置根与 --root 并存，位置根优先（缺省走 --root 的 CWD 缺省）
+    st.add_argument("root_pos", nargs="?", default=None)
+    st.add_argument("--root", default=".")
+    args = ap.parse_args(argv)
+    if args.cmd == "stats":
+        root = os.path.abspath(args.root_pos if args.root_pos else args.root)
+    else:
+        root = os.path.abspath(args.root)
     entries = load(root)
     if entries is None:
         return 2
-    if cmd == "stats":
+    if args.cmd == "stats":
         stats(entries)
         return 0
-    if cmd == "match":
-        return match(entries, query, top=top, explain=explain, threshold=threshold, root=root,
-                     jurisdiction=jurisdiction)
-    sys.stderr.write(__doc__)
-    return 2
+    if args.top < 0:
+        sys.stderr.write("[rule_router] FAIL: --top 须 ≥ 0\n")
+        return 2
+    threshold = args.threshold
+    if threshold is not None and not (_math.isfinite(threshold) and threshold >= 0):
+        sys.stderr.write("[rule_router] FAIL: --threshold 须为有限非负数（nan/inf 拒绝，防绕过阈值门）\n")
+        return 2
+    jurisdiction = args.jurisdiction.strip().lower() if args.jurisdiction else None
+    if jurisdiction is not None and not jurisdiction:
+        sys.stderr.write("[rule_router] FAIL: --jurisdiction 空值\n")
+        return 2
+    query = " ".join(args.query).strip()
+    if not query:
+        sys.stderr.write("[rule_router] FAIL: match 无查询词（flag 值不再计入查询，只拼位置参数）\n")
+        return 3
+    return match(entries, query, top=args.top, explain=args.explain, threshold=threshold,
+                 root=root, jurisdiction=jurisdiction)
 
 
 if __name__ == "__main__":

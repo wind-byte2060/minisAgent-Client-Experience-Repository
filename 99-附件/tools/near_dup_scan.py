@@ -224,9 +224,14 @@ def index_coverage():
         for p in docs:
             checked += 1
             name = os.path.splitext(os.path.basename(p))[0]
-            # 边界匹配而非子串包含：否则「Git历史改写」会被已登记的「Git历史改写与共享仓库纪律」假命中
-            # （12-13 审查判例：子串版对前缀同名的漏登记文件静默放行，判据形同虚设）
-            pat = r"(?<![\w\u3400-\u9fff-])" + re.escape(name) + r"(?![\w\u3400-\u9fff-])"
+            # 边界匹配而非子串包含（12-13 判例）；12-16 外部审计批 P2-E 再收紧一档：
+            # 「文件名出现在索引里」不等于「被索引登记」——正文顺带提及（无双链）须放行判据。
+            # 口径=笔记名被 [[双链]] 提及：链接目标等于 name 或 层/name（后缀 |别名 #锚点 任意）。
+            # 口径=笔记名被 [[双链]] 提及：可选 层/ 前缀 + name 完整（不被标识符字符续接）。
+            # 尾部 (?![\w\u3400-\u9fff-]) 同时放过表格转义管道 [[name\|别名]]（12-15 判例）
+            # 与 [[name]]、[[name#锚点]]、[[层/name|别名]]；前缀同名（Git历史改写 vs
+            # Git历史改写与共享仓库纪律）因 name 后接 CJK 被排除，仍不误认（12-13 判例保留）。
+            pat = r"\[\[(?:[^[\]|#]*/)?" + re.escape(name) + r"(?![\w\u3400-\u9fff-])"
             if not re.search(pat, blob):
                 missing.append((os.path.relpath(p, ROOT), [os.path.relpath(i, ROOT) for i in idx_files]))
     for top, n in no_idx:

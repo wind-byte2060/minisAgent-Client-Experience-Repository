@@ -206,13 +206,37 @@ def render_block(root_date, r):
     return lines
 
 
+def _atomic_write(path, content, mtime_ns=None):
+    """12-16 外部审计批 P2-I：临时文件 + os.replace 原子替换（半截写不会留在原文件上）；
+    写后复读验证（字节数一致 + 尾部完整）。"""
+    import tempfile
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    # 写后完整性验证
+    back = open(path, encoding="utf-8").read()
+    if back != content:
+        raise RuntimeError(f"写入后复读不一致: {path}（期望 {len(content)} 字，实得 {len(back)}）")
+
 def apply(root, recs, date):
     d02 = os.path.dirname(recs[0]["file"]) if recs else None
     n = 0
     for r in recs:
         if not (r["s1"] or r["s2"] or r.get("s2b")):
             continue
-        t = open(r["file"], encoding="utf-8").read()
+        p = r["file"]
+        t = open(p, encoding="utf-8").read()
         # 幂等：先删旧受管块再插新块（块本身是派生面，可刷新；占位句保留）
         if BLOCK_START in t:
             m1 = re.search(re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n?", t, re.S)
@@ -225,7 +249,20 @@ def apply(root, recs, date):
             t += "\n" + block
         else:
             t = t[: eol + 1] + "\n" + block + t[eol + 1:]
-        open(r["file"], "w", encoding="utf-8").write(t)
+        if t == open(p, encoding="utf-8").read():
+            continue  # 内容无变化（已注块且新鲜）→ 不动盘、不备份
+        # P2-I：备份首个改动前的原文件（幂等：.bak 已存在则保留最早快照，供回滚）
+        bak = p + ".bak"
+        orig = open(p, encoding="utf-8").read()
+        if not os.path.exists(bak):
+            open(bak, "w", encoding="utf-8").write(orig)
+        _atomic_write(p, t)
+        # P2-I：写后验证——块完整 + 占位句仍在
+        v = open(p, encoding="utf-8").read()
+        if BLOCK_START not in v or BLOCK_END not in v or PLACEHOLDER not in v:
+            sys.stderr.write(f"[counterexamples] FAIL-CLOSED: {r['name']} 写后验证不过，已从 {bak} 回滚\n")
+            _atomic_write(p, orig)
+            sys.exit(1)
         n += 1
     return n
 

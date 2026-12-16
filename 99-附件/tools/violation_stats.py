@@ -15,7 +15,9 @@
 
 用法：
   python3 violation_stats.py [--root <仓根>] [--top 20] [--json]
-退出码：0 = 无坏引用；1 = 存在 BAD-REF（id 不在台账里）/ ORPHAN（规则已不存在或已改名）。
+退出码：0 = 无坏引用；1 = 存在 BAD-REF（id 不在台账里）/ ORPHAN（规则已失联）；
+        2 = 台账缺失或不可解析（FAIL-CLOSED，12-16 外部审计批 P1-D：旧版缺台账时 ids=空 →
+        `if ids and ...` 整段跳过 = 静默假绿，坏引用全部漏检仍 exit 0）。
 """
 import json, os, re, sys
 
@@ -29,9 +31,28 @@ if "--top" in argv:
     TOPN = int(argv[argv.index("--top") + 1])
 
 LEDGER = os.path.join(ROOT, "rule_ledger.json")
-ids = set()
-if os.path.exists(LEDGER):
-    ids = {e["id"] for e in json.load(open(LEDGER, encoding="utf-8")).get("entries", [])}
+def load_ledger_ids():
+    """台账缺失/损坏 → FAIL-CLOSED exit 2（不降级为空 ids 假绿，12-16 P1-D）。"""
+    if not os.path.exists(LEDGER):
+        sys.stderr.write(f"[violation_stats] FAIL-CLOSED: 缺台账 {LEDGER}（先跑 rule_ledger.py <仓根>）\n")
+        sys.exit(2)
+    try:
+        data = json.load(open(LEDGER, encoding="utf-8"))
+        entries = data.get("entries", [])
+        if not isinstance(entries, list):
+            raise ValueError("entries 不是列表")
+        ids = set()
+        for e in entries:
+            rid = e.get("id")
+            if not isinstance(rid, str):
+                raise ValueError("台账条目缺字符串 id")
+            ids.add(rid)
+        return ids
+    except (json.JSONDecodeError, ValueError, AttributeError) as e:
+        sys.stderr.write(f"[violation_stats] FAIL-CLOSED: 台账不可解析 {LEDGER}: {e}\n")
+        sys.exit(2)
+
+ids = load_ledger_ids()
 
 CASE = os.path.join(ROOT, "06-案例沉淀")
 if not os.path.isdir(CASE):
@@ -53,16 +74,36 @@ for d, _ds, fs in os.walk(CASE):
         if not kind or kind.group(1) != "lesson":
             continue
         lessons.append(f)
-        m = re.search(r"^violated_rules:\s*\[(.*?)\]", head, re.M | re.S)
+        m = re.search(r"^violated_rules:\s*(.*)$", head, re.M)
         if not m:
             continue
+        # 12-16 外部审计批 P2-D：两种 YAML 形态都认——行内数组 `[a, b]` 与块式列表
+        # （下一行起 `- a` / `- b`，读到空行或下一个顶层 key 为止）
+        val = m.group(1).strip()
+        rid_list = []
+        if val.startswith("["):
+            # 行内数组 [a, b]（跨行时取到本行内的部分，块式数组走下面分支）
+            inner = val.strip("[]")
+            if "[]" not in inner:
+                rid_list = [x.strip().strip('"\'') for x in inner.split(",") if x.strip()]
+        elif val:
+            rid_list = [x.strip().strip('"\'') for x in val.split(",") if x.strip()]
+        else:
+            for ln in head[m.end():].splitlines():
+                mm = re.match(r"^\s+-\s*(.+)$", ln)
+                if mm:
+                    rid_list.append(mm.group(1).strip().strip('"\''))
+                elif ln.strip():
+                    break
+        if not rid_list:
+            continue
         with_field += 1
-        for rid in [x.strip().strip('"\'') for x in m.group(1).split(",") if x.strip()]:
+        for rid in rid_list:
             counts[rid] = counts.get(rid, 0) + 1
-            if ids and rid not in ids:
+            if rid not in ids:
                 bad.append((f, rid))
 
-rank = sorted(counts.items(), key=lambda kv: -kv[1])
+rank = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))  # 12-16：同分按 id 字典序（显式稳定面）
 if AS_JSON:
     print(json.dumps({"lessons": len(lessons), "with_field": with_field,
                       "rank": rank, "bad": bad}, ensure_ascii=False, indent=1))

@@ -21,6 +21,10 @@
   python3 schema_check.py <vault根> --quiet    # 只打汇总行
 """
 import os, re, sys, datetime
+try:
+    import yaml as _yaml
+except ImportError:
+    _yaml = None  # 12-16：无 PyYAML 时 parse_fm 走正则降级（姊妹仓兼容面）
 
 argv = sys.argv[1:]
 QUIET = "--quiet" in argv
@@ -50,6 +54,10 @@ REQUIRED = ("type", "updated", "tags", "sources")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def parse_fm(path):
+    """frontmatter 解析（12-16 外部审计批：PyYAML 优先，正则降级）：
+    旧纯正则版对多行块列表 / 嵌套结构拿不到完整值（如 tags: 块列表只取首行）。
+    本机装 py3-yaml 时走 YAML 语义解析（块列表折成 [a, b] 串，供既有判据消费）；
+    姊妹仓无 yaml 包时回退旧正则逻辑（degraded 降级，行为与 12-13 版一致）。"""
     txt = open(path, encoding="utf-8").read()
     fm, end = {}, 0
     if not txt.startswith("---"):
@@ -58,7 +66,23 @@ def parse_fm(path):
     if i < 0:
         return fm, 0
     end = i
-    for line in txt[3:end].split("\n"):
+    raw = txt[3:end]
+    if _yaml is not None:
+        try:
+            data = _yaml.safe_load(raw)
+            if isinstance(data, dict):
+                fm = {}
+                for k, v in data.items():
+                    if isinstance(v, list):
+                        fm[str(k)] = "[" + ", ".join(str(x) for x in v) + "]"
+                    elif v is None:
+                        fm[str(k)] = ""
+                    else:
+                        fm[str(k)] = str(v).strip()
+                return fm, end
+        except Exception:
+            pass  # YAML 解析失败 → 走正则降级（字段级判据仍报 NO 值，不误绿）
+    for line in raw.split("\n"):
         m = re.match(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$", line)
         if m:
             fm[m.group(1)] = m.group(2).strip()

@@ -28,6 +28,12 @@ LAYER_LABELS = {
     '_root': '其他Agent/根',
 }
 
+def dot_escape(s):
+    """DOT 字符串转义（12-16 外部审计批 P2-H：文件名直接插 DOT 文本，特殊字符会劈语法）。
+    graphviz label 是普通引号字符串：\\ 与 " 必转；< > & 在 HTML 上下文（legend table）才有效，
+    节点名走纯文本路径，保留原字符即可（节点名不含引号/反斜杠的前提由 dot_escape 兜住）。"""
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
 def layer_of(rel):
     # 11-29 拍平后库内容直接在 vault 根，按第一个路径段识别层（外部审计 F7：
     # 原"两层兼容"分支因 LIB_DIR='' 恒不生效，已删；两层结构已不存在）
@@ -43,19 +49,35 @@ def layer_of(rel):
 
 # 1. 名字表（与 libmeta/断链检查同一规则：排除 .obsidian/.git/.trash + 99-附件第三方快照）
 #    99-附件 为第三方快照（维护纪律 §7.3：只被引用、不进策展图），其内部双链不参与断链判定
+# 12-16 外部审计批 P2-H：节点唯一键 = 相对路径（去 .md），同名文件不再合并；
+# 显示名=basename，重名时升级为 层/basename 以区分。
+from collections import Counter as _C, defaultdict as _dd
 notes, md_files = set(), []
 for d, dirs, fs in os.walk(VAULT):
     dirs[:] = [x for x in dirs if x not in ('.obsidian', '.git', '.trash', '99-附件')]
     for f in fs:
         if f.endswith('.md'):
-            md_files.append(os.path.relpath(os.path.join(d, f), VAULT))
-            notes.add(f[:-3])
+            rel = os.path.relpath(os.path.join(d, f), VAULT)
+            md_files.append(rel)
+            notes.add(rel[:-3])
+_base_cnt = _C(os.path.basename(p)[:-3] for p in md_files)
+dup_base = {b for b, c in _base_cnt.items() if c > 1}
+
+def node_label(rel):
+    b = os.path.basename(rel)[:-3]
+    return (rel[:-3]) if b in dup_base else b
 
 # 2. 解析双链（围栏感知 + 行内代码剥除 + 99-附件豁免，与 libmeta 断链口径对齐，§5/§7.3）
 #    行内代码（`...`）里的 [[ 是示例非真实链接，须先剥除（同 libmeta re.sub 判例）
+# 双链语义=Obsidian 短名。重名时：唯一命中→取之；跨层多命中→记 BROKEN-DUPNODE（人裁），
+# 不静默猜（12-16 P2-H 附：图谱关系不能反映歧义即失实）。
+_by_base = _dd(list)
+for p in md_files:
+    _by_base[os.path.basename(p)[:-3]].append(p[:-3])
+
 links, broken = set(), set()
 for p in md_files:
-    src = os.path.basename(p)[:-3]
+    src = p[:-3]
     in_fence = False
     with open(os.path.join(VAULT, p), encoding='utf-8') as fh:
         for line in fh:
@@ -69,16 +91,19 @@ for p in md_files:
                 tgt = m.group(1).replace('\\', '').split('|')[0].split('/')[-1].strip()
                 if not tgt or tgt.startswith('http'):
                     continue
-                if tgt not in notes:
+                cands = [c for c in _by_base.get(tgt, []) if c != src]
+                if len(cands) == 1:
+                    links.add(frozenset((src, cands[0])))
+                elif len(cands) > 1:
+                    broken.add((src, tgt + '（同名歧义）'))
+                else:
                     broken.add((src, tgt))
-                elif src != tgt:
-                    links.add(frozenset((src, tgt)))
 
 # 3. 生成 dot 源
 gdot = os.path.join(VAULT, LIB_DIR, '00-首页', '关系图谱.gdot')
 lines = [
     'graph G {',
-    '  labelloc="b"; label="' + f'{len(notes)} nodes / {len(links)} edges / {len(broken)} broken' + '";',
+    '  labelloc="b"; label="' + dot_escape(f'{len(notes)} nodes / {len(links)} edges / {len(broken)} broken') + '";',
     f'  node [fontname="{FONT}", fontsize=13, shape=ellipse];',
     '  edge [color="#bdc3c7"];',
 ]
@@ -89,10 +114,10 @@ table = ('<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">'
          + '</TABLE>')
 lines.append(f'  legend [shape=table, margin=0, cellpadding=4, cellborder=0, fontsize=11, label=<{table}>];')
 for p in md_files:
-    lines.append(f'  "{os.path.basename(p)[:-3]}" [fillcolor="{LAYER_COLORS[layer_of(p)]}", style=filled];')
+    lines.append(f'  "{dot_escape(node_label(p))}" [fillcolor="{LAYER_COLORS[layer_of(p)]}", style=filled];')
 for e in sorted(links):
     a, b = sorted(e)
-    lines.append(f'  "{a}" -- "{b}";')
+    lines.append(f'  "{dot_escape(node_label(a))}" -- "{dot_escape(node_label(b))}";')
 lines.append('}')
 dot_src = '\n'.join(lines)
 with open(gdot, 'w', encoding='utf-8') as f:

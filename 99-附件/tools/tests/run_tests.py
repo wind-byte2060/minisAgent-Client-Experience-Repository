@@ -588,6 +588,12 @@ def main():
     for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
                t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional, t_check_all_delta, t_counterexamples):
         fn()
+    # 12-16 外部审计批伴生用例（独立文件）：缺失时 SKIP 不 FAIL（姊妹仓未部署的过渡面）
+    try:
+        import run_tests_ext_audit as _ext
+        _ext.t_ext_audit_1216()
+    except ModuleNotFoundError:
+        print("SKIP 外部审计批：run_tests_ext_audit.py 缺失（姊妹仓同步部署后自动挂上）")
     print()
     if FAILED:
         print(f"FAILED {len(FAILED)}: " + "; ".join(FAILED))
