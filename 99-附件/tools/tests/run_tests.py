@@ -519,10 +519,64 @@ def t_gap_scan():
     r = sh([sys.executable, os.path.join(TOOLS, "gap_scan.py"), root])
     check("gap_scan 白名单 §6/§8/§10", "缺 [6" not in r[1] and "缺 [6, 8, 10]" not in r[1], r[1])
 
+def t_counterexamples():
+    """反例自动抽取：S1 正文锚点 + S2 教训路由注块；双面同测（该注的注 / 零候选不注 / 幂等 / frontmatter 排除）。"""
+    print("[case] counterexamples 反例自动抽取（S1+S2）")
+    root = tempfile.mkdtemp(prefix="kv_ce_")
+    try:
+        base_vault(root)
+        # 02 件 A：正文含强反例词 + frontmatter 也含（验 frontmatter 排除）
+        write(root, "02-通用方法论/甲纪律.md", """
+            ---
+            type: methodology
+            updated: 2026-12-15
+            tags: [x]
+            sources: 夹具（误判口径——frontmatter 行，应被 S1 排除）
+            ---
+            # 甲纪律
+            ## 规则
+            1. **判据先测基线**：先取全量分布再定阈值。
+            正文判例：12-15 误判过某次抓取（应命中 S1）。
+            """)
+        # 02 件 B：零候选（正文无强词）
+        write(root, "02-通用方法论/乙纪律.md", fm("type: methodology\nupdated: 2026-12-15\ntags: [x]\nsources: 夹具") + "\n## 规则\n\n1. **提交信息写清动机**：正文说明为什么改。\n")
+        for n in ("甲纪律", "乙纪律"):
+            p = os.path.join(root, "02-通用方法论", n + ".md")
+            open(p, "a", encoding="utf-8").write("\n## 反例/边界（偏见审查位，2026-12-15 加）\n\n- 暂无已知反例；反对意见与适用边界待后续任务回填。\n")
+        # 06 lesson：violated_rules 指向甲纪律 #1
+        write(root, "06-案例沉淀/Agent教训/误判教训.md",
+              "---\ntype: case\nkind: lesson\nupdated: 2026-12-15\ntags: [case]\n"
+              "sources: 夹具\nviolated_rules: [02-甲纪律#1]\n---\n# 误判教训\n正文。\n")
+        tc = os.path.join(TOOLS, "counterexamples.py")
+        # 报告面：甲有 S1+S2，乙零候选
+        r = sh([sys.executable, tc, root])
+        check("报告面：甲 S1+S2 双源", "甲纪律  S1:1 S2:1" in r[1], r[1])
+        check("报告面：乙零候选保留诚实面", "乙纪律  零候选" in r[1], r[1])
+        # apply 注块
+        r = sh([sys.executable, tc, root, "--apply"])
+        a = open(os.path.join(root, "02-通用方法论", "甲纪律.md"), encoding="utf-8").read()
+        b = open(os.path.join(root, "02-通用方法论", "乙纪律.md"), encoding="utf-8").read()
+        check("apply：甲件注受管块（S1 行锚点 + S2 教训指针）",
+              "<!-- counterexamples-auto:start" in a and "[S2 06 教训]" in a, a[-600:])
+        check("apply：S1 排除 frontmatter（sources 行不命中）", "sources: 夹具（误判口径）" not in a.split("auto:start")[1], a[-600:])
+        check("apply：乙零候选不注块", "counterexamples-auto" not in b, b[-300:])
+        # 幂等：再跑一次 apply 块不翻倍
+        r = sh([sys.executable, tc, root, "--apply"])
+        a2 = open(os.path.join(root, "02-通用方法论", "甲纪律.md"), encoding="utf-8").read()
+        check("幂等：二次 apply 块数仍 1", a2.count("counterexamples-auto:start") == 1, a2[-600:])
+        # fail-closed：无 02 层目录 exit 2
+        bad = tempfile.mkdtemp(prefix="kv_ce_bad_")
+        open(os.path.join(bad, "README.md"), "w").close()
+        rc, out = sh([sys.executable, tc, bad])
+        check("fail-closed 无 02 层 exit 2", rc == 2 and "FAIL-CLOSED" in out, out)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def main():
     print(f"tools dir: {TOOLS}")
     for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
-               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional, t_check_all_delta):
+               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional, t_check_all_delta, t_counterexamples):
         fn()
     print()
     if FAILED:

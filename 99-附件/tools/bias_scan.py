@@ -85,6 +85,24 @@ def main(argv):
         "without": [os.path.relpath(p, root) for p in f02 if p not in has],
     }
 
+    # A2 反例自动抽取块（counterexamples.py --apply 产物；12-15 自动化批加，度量不判定）
+    auto_block = [p for p in has if "<!-- counterexamples-auto:start" in read(p)]
+    auto_cand = []
+    for p in auto_block:
+        t = read(p)
+        i = t.find("<!-- counterexamples-auto:start")
+        j = t.find("<!-- counterexamples-auto:end", i)
+        seg = t[i:j] if j > i else ""
+        n = len(re.findall(r"^-\s\[S[12]", seg, re.M))
+        if n:
+            auto_cand.append((p, n))
+    rep["checks"]["A2_counterexample_block"] = {
+        "placeholder_files": len(has),
+        "with_block": len(auto_block),
+        "files_with_candidates": len(auto_cand),
+        "candidate_lines": sum(n for _, n in auto_cand),
+    }
+
     # B 单源文件（sources 只有 1 个来源标记）
     allf = []
     for layer in LAYERS:
@@ -148,6 +166,8 @@ def main(argv):
     print(f"[bias_scan] {os.path.basename(root)} 偏见面机检（度量不判定）")
     a = rep["checks"]["A_bias_section"]
     print(f"  A 反例/边界位覆盖：{a['with_section']}/{a['total']}（缺 {a['total']-a['with_section']}）")
+    a2 = rep["checks"]["A2_counterexample_block"]
+    print(f"  A2 反例自动抽取块：占位件 {a2['with_block']}/{a2['placeholder_files']} 已注块，候选行 {a2['candidate_lines']}（counterexamples.py --apply 产物；0=尚无自动反例路由）")
     b = rep["checks"]["B_single_source"]
     print(f"  B 单源文件：{b['single_source']}/{b['total']}（sources 只有 1 个来源）")
     c = rep["checks"]["C_jurisdiction_scope"]

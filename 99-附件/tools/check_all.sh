@@ -222,6 +222,21 @@ if [ -f "$TOOLS/bias_scan.py" ]; then
   fi
 fi
 
+# ---- 17. 反例新鲜度（counterexamples 报告面；12-15 自动化批加。判定=新鲜度，写动作由 agent 跑 --apply 承接）----
+if [ -f "$TOOLS/counterexamples.py" ]; then
+  COUT=$($PY "$TOOLS/counterexamples.py" "$ROOT" 2>&1); RC=$?
+  if [ $RC -eq 0 ]; then
+    PENDING=$(echo "$COUT" | rg -c '\[待注块\]' || true)
+    if [ "${PENDING:-0}" -gt 0 ]; then
+      row "反例新鲜度" FAIL "$PENDING 件占位面有待注候选（agent 跑 counterexamples.py <仓根> --apply 注块后复跑）"
+    else
+      row "反例新鲜度" PASS "候选面全已注块（--apply 产物新鲜；S1/S2 零候选件=诚实面不注块）"
+    fi
+  else
+    row "反例新鲜度" FAIL "$(echo "$COUT" | head -3 | tr '\n' ';')"
+  fi
+fi
+
 # ---- WARN delta（元数据模式那行的注）----
 delta_report
 if [ -n "$DELTA" ]; then
