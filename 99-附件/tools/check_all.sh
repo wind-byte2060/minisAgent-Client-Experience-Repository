@@ -261,6 +261,107 @@ if [ -f "$TOOLS/counterexamples.py" ]; then
   fi
 fi
 
+# ---- 18. trash 删除面识别（12-16 遗令解决批；运行环境自测 #3 判例=识别+对账面）----
+# 挂载层文件系统审计把工具原子替换（os.replace）/ SQLite journal 清理误报为「MOVED TO THE TRASH」
+# （判例=06《挂载层trash提示误报原子替换误删信号核验面》）。本项=识别+双通道对账，trash 条目按原始位置实况分四族：
+#   A 原子替换族（原址仍在=审计假阳性，只计数不 restore）
+#   B 悬置删除族（git 跟踪 + 原址没了 + 未暂存删除=真删除面，FAIL）
+#   C 预期消失族（未跟踪 / journal·临时文件等生成物，INFO）
+#   D 已暂存删除族（staged 删除待 commit，INFO）
+# 截断面 fail-closed（12-16 遗令批实测补强）：trash list 概览每批只回 5 条 entries（more_entries 截断），
+# 悬置删除若落在截断区=漏判假绿——凡截断批必 `trash list --batch <id>` 补全；补不到=覆盖不全 FAIL（宁可红不可假绿）。
+# trash 通道不可用（CLI 缺失 / offload 服务未起 exit 69 / 非 JSON）→ SKIP（可用性面不硬 FAIL，运行环境自测 #7）。
+# TRASH_BIN（12-16 遗令批注入点）：默认取系统 trash；测试可指向绝对路径假实现（pRoot 下 PATH 注入不保真，
+# 直执行绝对路径才可靠——见 06《挂载层trash提示误报原子替换误删信号核验面》同批测试判例）。
+TRASH_BIN="${TRASH_BIN:-trash}"
+if command -v "$TRASH_BIN" >/dev/null 2>&1 || [ -x "$TRASH_BIN" ]; then
+  TFOUT=$($PY - "$ROOT" "$TRASH_BIN" <<'TFPY'
+import json, os, re, subprocess, sys
+root = os.path.abspath(sys.argv[1])
+BIN = sys.argv[2] if len(sys.argv) > 2 else "trash"
+def gitrun(*a):
+    try:
+        p = subprocess.run(["git", "-C", root] + list(a), capture_output=True, timeout=60)
+        return p.stdout.decode("utf-8", "replace") if p.returncode == 0 else ""
+    except Exception:
+        return ""
+def trash_call(*args):
+    try:
+        r = subprocess.run([BIN] + list(args), capture_output=True, text=True, timeout=10)
+    except Exception as e:
+        return None, "exc %s" % type(e).__name__
+    if r.returncode != 0:
+        return None, "exit %d %s" % (r.returncode, (r.stderr or r.stdout or "").strip()[:60].replace("\n", " "))
+    return r.stdout, None
+z = "\0"
+tracked = set(filter(None, gitrun("ls-files", "-z").split(z)))
+staged_del = set(filter(None, gitrun("diff", "--cached", "--name-only", "--diff-filter=D", "-z").split(z)))
+out0, err0 = trash_call("list")
+if out0 is None:
+    print("TRASHSKIP trash 通道不可用（%s；真删除面暂由 git status/三仓同步兜底，通道恢复后复跑本项）" % err0); sys.exit(0)
+try:
+    data = json.loads(out0 or "{}")
+except Exception:
+    print("TRASHSKIP trash list 输出非 JSON（通道异常，同上不判定）"); sys.exit(0)
+batches = (data.get("data") or {}).get("batches") or []
+def local(b):
+    f = b.get("folder") or ""
+    return f == root or f.startswith(root + os.sep)
+mine = [b for b in batches if local(b)]
+paths, partial = [], []
+for b in mine:
+    bid = str(b.get("batch") or "")
+    ents = b.get("entries") or []
+    trunc = int(b.get("more_entries") or 0) > 0 or len(ents) < int(b.get("items") or 0)
+    if trunc:
+        o1, err1 = trash_call("list", "--batch", bid)
+        got = []
+        if o1 is not None:
+            got = [m for m in re.findall(r'"path"\s*:\s*"((?:[^"\\]|\\.)*)"', o1) ]
+            got = [json.loads('"%s"' % p) for p in got]  # unescape
+        if not got:
+            partial.append(bid or "?")  # 补全失败 → 覆盖不全
+            print("TRASHPART 批 %s 补全失败（%s），覆盖不全 fail-closed" % (bid, err1))
+        else:
+            paths.extend(got)
+    else:
+        paths.extend((e.get("path") or "").replace("\\", "") for e in ents)
+A = B = C = D = 0; bl, cl, dl = [], [], []
+for p in set(paths):
+    if not (p == root or p.startswith(root + os.sep)):
+        continue
+    rel = os.path.relpath(p, root)
+    if os.path.exists(p):
+        A += 1
+    elif rel in tracked:
+        if rel in staged_del:
+            D += 1; dl.append(rel)
+        else:
+            B += 1; bl.append(rel)
+    else:
+        C += 1; cl.append(rel)
+print("TRASHFACE A=%d B=%d C=%d D=%d（本仓 batches %d，entries 去重后 %d）" % (A, B, C, D, len(mine), len(set(paths))))
+if partial: print("TRASHFAIL 覆盖不全：批 %s 无法补全全量 entries，本项判 FAIL（防截断区漏判悬置删除）" % ";".join(partial))
+if bl: print("TRASHB %s ← 悬置删除族：git 跟踪且原址消失未暂存，交叉 git status 后处置（有意则先 commit，误删则 trash restore）" % "; ".join(bl[:3]))
+if cl: print("TRASHC %s ← 预期消失族（未跟踪/生成物，无需动作）" % "; ".join(cl[:3]))
+if dl: print("TRASHD %s ← 已暂存删除族（待 commit）" % "; ".join(dl[:3]))
+TFPY
+  )
+  if echo "$TFOUT" | grep -q '^TRASHSKIP'; then
+    row "trash删除面" SKIP "$(echo "$TFOUT" | sed -n 's/^TRASHSKIP //p' | head -1)"
+  elif echo "$TFOUT" | grep -q '^TRASHFAIL'; then
+    row "trash删除面" FAIL "$(echo "$TFOUT" | grep '^TRASHFAIL' | head -1)"
+  elif echo "$TFOUT" | grep '^TRASHFACE' | grep -q 'B=[1-9]'; then
+    row "trash删除面" FAIL "$(echo "$TFOUT" | grep '^TRASH' | head -4 | tr '\n' ';')"
+  elif echo "$TFOUT" | grep -q '^TRASHFACE'; then
+    row "trash删除面" PASS "$(echo "$TFOUT" | sed -n 's/^TRASHFACE //p' | head -1)（B=0 无悬置删除面；A=原子替换假阳性 C=预期消失 D=待commit）"
+  else
+    row "trash删除面" SKIP "trash 面输出不可解析（缺 TRASHFACE 行），可用性面不硬 FAIL"
+  fi
+else
+  row "trash删除面" SKIP "trash CLI 不可用"
+fi
+
 # ---- WARN delta（元数据模式那行的注）----
 delta_report
 if [ -n "$DELTA" ]; then

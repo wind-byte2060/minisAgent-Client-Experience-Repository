@@ -583,10 +583,121 @@ def t_counterexamples():
         shutil.rmtree(root, ignore_errors=True)
 
 
+def t_trash_face():
+    """12-16 遗令批：check_all 第 18 项 trash 删除面——四族分类 / 截断补全 fail-closed / 通道不可用 SKIP。
+    假实现经 TRASH_BIN 绝对路径注入（pRoot 下 PATH 注入不保真，见 12-16 挂载层 trash 判例）。"""
+    print("[case] check_all trash 删除面（18 项）")
+    ca = os.path.join(TOOLS, "check_all.sh")
+    root = tempfile.mkdtemp(prefix="kv_tf_")
+    binroot = tempfile.mkdtemp(prefix="kv_tfbin_")
+    spec_path = os.path.join(binroot, "spec.json")
+    fake = os.path.join(binroot, "faketrash")
+    open(fake, "w", encoding="utf-8").write(textwrap.dedent("""
+        #!/usr/bin/env python3
+        import json, os, sys
+        spec = json.load(open(os.environ.get("TRASH_FAKE_SPEC", "/dev/null")))
+        args = sys.argv[1:]
+        if "list" in args and "--batch" in args:
+            key = args[args.index("--batch") + 1]
+            if spec.get("_fail_batch", {}).get(key):
+                sys.stderr.write("trash: unavailable - fake fail\\n"); sys.exit(69)
+            b = spec.get("batch", {}).get(key)
+            if b is None:
+                sys.stderr.write("trash: batch not found\\n"); sys.exit(1)
+            print(json.dumps({"ok": True, "tool": "trash", "data": b, "timestamp": "x"}, ensure_ascii=False))
+        elif "list" in args:
+            if spec.get("_fail_list"):
+                sys.stderr.write("trash: unavailable - Minis could not start its native offload service.\\n"); sys.exit(69)
+            bs = spec.get("batches", [])
+            print(json.dumps({"ok": True, "tool": "trash", "data": {"count": len(bs), "batches": bs}, "timestamp": "x"}, ensure_ascii=False))
+    """).lstrip("\n"))
+    os.chmod(fake, 0o755)
+    missing_bin = os.path.join(binroot, "no_such_trash_bin")  # 指向不存在=CLI 不可用面
+    try:
+        base_vault(root)
+        # check_all 从 <根>/99-附件/tools 找工具（缺目录直接 exit 2）：拷入实跑要触达的脚本
+        # （不拷 tests/——嵌套 check_all 会再跑本用例 = 递归 fork 炸弹，12-14 判例；CHECK_IN_TESTS=1 双保险）
+        td = os.path.join(root, "99-附件", "tools")
+        os.makedirs(td, exist_ok=True)
+        for f in ("check_all.sh", "schema_check.py", "near_dup_scan.py", "libmeta_build.py",
+                  "rule_ledger.py", "violation_stats.py", "gap_scan.py", "ghost_shell_sweep.py",
+                  "gate_scan.py"):
+            if os.path.exists(os.path.join(TOOLS, f)):
+                shutil.copyfile(os.path.join(TOOLS, f), os.path.join(td, f))
+        write(root, "02-通用方法论/甲.md", fm("02-通用方法论/甲.md"))
+        write(root, "02-通用方法论/乙.md", fm("02-通用方法论/乙.md"))
+        write(root, "05-项目档案/笔记.md", fm("05-项目档案/笔记.md"))
+        def gitc(*a):
+            subprocess.run(["git", "-C", root, "-c", "user.email=t@t", "-c", "user.name=t"] + list(a),
+                           capture_output=True, text=True)
+        subprocess.run(["git", "-C", root, "init"], capture_output=True, text=True)
+        gitc("add", "-A"); gitc("commit", "-m", "init")
+        junk = os.path.join(root, ".gen-journal.tmp")
+        open(junk, "w").write("x"); gitc("add", "-f", ".gen-journal.tmp") if False else None
+        os.remove(junk)  # 未跟踪 + 已消失 = C 族
+        jrel = ".gen-journal.tmp"
+        yis = os.path.join(root, "02-通用方法论/乙.md")
+        jia = os.path.join(root, "02-通用方法论/甲.md")
+
+        def mkbatch(bid, entries, items=None, more=0):
+            ents = [{"entry": "%06d" % (i + 1), "path": p, "size_bytes": 1, "type": "file"}
+                    for i, p in enumerate(entries)]
+            return {"batch": bid, "folder": root, "items": items if items is not None else len(ents),
+                    "entries": ents, "more_entries": more}
+
+        def run(with_fake=True):
+            # 假实现经 TRASH_BIN 绝对路径注入（pRoot 下 PATH 注入不保真）：with_fake=指向 faketrash，
+            # with_fake=False=指向不存在的 no_such_trash_bin（=CLI 不可用面）。
+            env = dict(os.environ)
+            env.pop("TRASH_BIN", None)
+            env["CHECK_IN_TESTS"] = "1"
+            env["CHECK_BASELINE"] = "off"
+            if with_fake:
+                env["TRASH_BIN"] = fake
+                env["TRASH_FAKE_SPEC"] = spec_path
+            else:
+                env["TRASH_BIN"] = missing_bin
+            p = subprocess.run(["sh", ca, root, "--fast"], capture_output=True, text=True, errors="replace", env=env)
+            line = [l for l in p.stdout.splitlines() if "trash删除面" in l]
+            return p.returncode, (line[0] if line else "（无 trash删除面 行）")
+
+        def set_spec(spec):
+            json.dump(spec, open(spec_path, "w", encoding="utf-8"), ensure_ascii=False)
+
+        # S1 PASS：原址仍在=A 族假阳性、未跟踪消失=C 族，B=0 全绿
+        set_spec({"batches": [mkbatch("B1", [jia, root + "/" + jrel])], "batch": {}})
+        rc, line = run()
+        check("S1 PASS 面（A 假阳性 + C 生成物，B=0）", "trash删除面 PASS" in line and "B=0" in line, line)
+        # S2 FAIL：git 跟踪件被真删（未暂存）= 悬置删除族 B
+        os.remove(yis)
+        set_spec({"batches": [mkbatch("B2", [yis])], "batch": {}})
+        rc, line = run()
+        check("S2 悬置删除族 FAIL", "trash删除面 FAIL" in line and "乙.md" in line, line)
+        # S3 截断补全：概览 0 条 entries + more_entries=1，全量只在 per-batch 里
+        set_spec({"batches": [mkbatch("B3", [], items=1, more=1)], "batch": {"B3": mkbatch("B3", [yis])}})
+        rc, line = run()
+        check("S3 截断面 per-batch 补全后抓出悬置删除", "trash删除面 FAIL" in line and "乙.md" in line, line)
+        # S4 补全失败 fail-closed：per-batch exit 69 → 覆盖不全 FAIL（不假绿）
+        set_spec({"batches": [mkbatch("B4", [], items=1, more=1)],
+                  "batch": {"B4": mkbatch("B4", [yis])}, "_fail_batch": {"B4": 1}})
+        rc, line = run()
+        check("S4 补全失败 fail-closed FAIL", "trash删除面 FAIL" in line and "覆盖不全" in line, line)
+        # S5 trash CLI 不可用 → SKIP（可用性面不硬 FAIL）
+        set_spec({"batches": [], "batch": {}})
+        rc, line = run(with_fake=False)
+        check("S5 无 trash CLI → SKIP", "trash删除面 SKIP" in line and "不可用" in line, line)
+        # S6 trash 通道 exit 69（offload 服务未起）→ SKIP
+        set_spec({"batches": [], "batch": {}, "_fail_list": 1})
+        rc, line = run(with_fake=True)
+        check("S6 trash exit 69 → SKIP", "trash删除面 SKIP" in line and "通道不可用" in line, line)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(binroot, ignore_errors=True)
+
 def main():
     print(f"tools dir: {TOOLS}")
     for fn in (t_index_coverage_substring, t_rule_ledger_subitem, t_gate_scan_selfref,
-               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional, t_check_all_delta, t_counterexamples):
+               t_index_health_duplink, t_schema_check, t_kb_index, t_rule_router, t_violation_stats, t_fail_closed, t_gap_scan, t_rule_ledger_positional, t_check_all_delta, t_counterexamples, t_trash_face):
         fn()
     # 12-16 外部审计批伴生用例（独立文件）：缺失时 SKIP 不 FAIL（姊妹仓未部署的过渡面）
     try:
