@@ -39,3 +39,4 @@ tags: [deterministic-strategy, ev-gate, oscillation, budget-economics]
 - [S2b 06 教训正文·机判定] 《确定性策略增量漏做同seed-EV闸门.md》正文引用本文件且该 lesson 含反例证据（「[[确定性策略迭代与EV闸门纪律]]」），可作反例引该 lesson
 - （S2b 机判定词表：回血/违反/纠错/判例/再命中/实证/误判/误报/漏判/假阳/假阴/翻车/事故/坑/证伪/打回/不成立/复现，判据=引用所在行同片含词，12-16 判据先测定版）
 <!-- counterexamples-auto:end
+
