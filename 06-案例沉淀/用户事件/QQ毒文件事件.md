@@ -3,7 +3,7 @@ type: case
 kind: incident
 domain: 移动端安全 / 文件系统
 date: 2026-11-12
-updated: 2026-12-15
+updated: 2026-12-18
 status: active
 sources: POISON_FILES_TECH_REPORT.md（2026-11-12）；HONOR-BUG-20261116-001-REV3 正式版（2026-11-16 复验，全文存 99-附件/HONOR毒文件报告REV3-20261116.txt）；2026-12-11 第三次复验（Shizuku shell uid 2000，按 04 层 SOP 重跑）；2026-12-11 15:04 重置后治愈验证（路径 A 结案，全设备毒面清零）
 tags: [case, mobile-security, filesystem]
@@ -201,4 +201,13 @@ getprop persist.log.tag                  # S=静默 / E=仅 error，改 N 取证
 - **噪音面**：`persist.log.tag` 又回 S（省电联动日志静默，C6 附带观察再证，例行状态非异常）。
 - **工具面判例（本批活体）**：属主归因脚本用 `pm list packages --uid 10${o#a}` 拼 uid 对**两位数 a 号错**（u0_a10 拼出 1010，真值 10010）→ 31 个低 uid 属主全误报 ORPHAN；正确映射 **uid = 10000 + a号**（u0_a10→10010、u0_a209→10209）。逐一 `pm list packages --uid 100XX` 复查后 31 属主全有持有包（HONOR 系统应用为主），无真孤儿。判据：a 号 ≥100 时「10+拼法」与「10000+加法」恰好重合，bug 只咬两位数及以下 a 号——上量后误报面比想象大，属主归因一律按加法映射写。
 - **判语**：存量毒面持续清零，增量防护面（§8.4）无新事件；本事件维持结案态，本段为治愈后首次例行监控复扫留证。
+
+## 12-18 深度全树复扫（全 /sdcard 面，结案态第 4 次确认）
+
+- **全树深扫（12-18 15:5x Shizuku）**：设备端后台 `ls -laR /sdcard/` 全树落 `/data/local/tmp/full.txt`，**83958 行 / 9567 目录头，毒条目（`?` 签名）0**；此前 11 个顶层目录逐面直扫（DCIM/Documents/Download/Honor/HonorSystem/Movies/Music/Pictures/Podcasts/Sounds/Tencent/baidu/storage/yozo）亦全 0；logcat 尾 3000 行 0 EACCES/FileNotFound。QQ=10209 / 微信=10205 uid 无漂移。
+- **工具面判例 2 条（本批活体）**：
+  1. **`find -ls | wc -l` 在 toybox find 下假阴性**（0 行返回但 ls 通道正常）——全树毒扫只用 `ls -laR | grep -c "?"`，find 通道弃用。
+  2. **CJK 目录名在 exec 通道假阴**：手打中文 `ls "/sdcard/我的文件"` 直连报 No such file，但 `ls -laR /sdcard/` 全树能正常遍历该目录（shell CJK 转码面与文件系统层不一致）——中文目录可达性判定**只信全树扫描行内出现**，不信手打直连。
+  3. **全树扫描须设备端后台落文件**：CLI 同步跑 `ls -laR /sdcard/`（83958 行）CLI 超时 124；改 `nohup sh -c "... > /data/local/tmp/full.txt" &` 设备端跑 + 轮询 `tail -1` 收口（SCAN_DONE 哨兵），1 分钟内完成。
+- **判语**：存量毒面持续清零（12-11 结案 → 12-15 → 12-18 第 4 次），无 uid 漂移、无新症状面。
 
