@@ -41,7 +41,7 @@ tags: [methodology, agent, multi-agent, orchestration, cost, verification]
 
 - 暂无已知反例；反对意见与适用边界待后续任务回填。
 
-<!-- counterexamples-auto:start 2026-12-17 自动生成，可重复运行刷新；条文本体 0 改动 -->
+<!-- counterexamples-auto:start 2026-12-18 自动生成，可重复运行刷新；条文本体 0 改动 -->
 
 ### 自动抽取的反例证据与候选（本机可引的是带「机判定」的条；「候选」须先核源再引）
 
@@ -51,6 +51,7 @@ tags: [methodology, agent, multi-agent, orchestration, cost, verification]
 - [S2b 06 教训正文·候选] 《派子代理扫描落库主agent验收误造ad-hoc判据且误假设生成物结构.md》正文引用本文件（「[[多Agent编排纪律]]」）——仅路由：该 lesson 与本案相关但引用行无证据词，引前须核源
 - （S2b 机判定词表：回血/违反/纠错/判例/再命中/实证/误判/误报/漏判/假阳/假阴/翻车/事故/坑/证伪/打回/不成立/复现，判据=引用所在行同片含词，12-16 判据先测定版）
 <!-- counterexamples-auto:end
+
 
 
 
