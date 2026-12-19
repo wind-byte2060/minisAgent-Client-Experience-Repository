@@ -47,3 +47,6 @@ rule_ledger.json
 
 # 三仓工具同步部署前的本地备份（12-16 P2-J 回滚面；canonical 为唯一算法源，备份不入库）
 *.sync-bak
+
+# rule_router miss-log（运行产物，非源；12-19 miss-log 面，源 = 工具 exit 3 时 append）
+miss_log.jsonl

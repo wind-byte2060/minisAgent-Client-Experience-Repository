@@ -320,6 +320,18 @@ def t_rule_router():
         check("阈值门：真命中仍 exit 0", rc5 == 0 and "Android" in out5, out5)
         rc7, out7 = sh([sys.executable, tc, "match", "", "--root", root])
         check("空查询 exit 3", rc7 == 3, out7)
+        # 12-19 miss-log：零命中（缺省阈值门）追加仓根 miss_log.jsonl；--threshold 0 强看与 exit 0 不记
+        ml = os.path.join(root, "miss_log.jsonl")
+        rows = [json.loads(l) for l in open(ml, encoding="utf-8").read().splitlines() if l.strip()] if os.path.exists(ml) else []
+        check("miss-log：零命中已记录（含 zzzqqq / 措辞 弱候选）",
+              any(r.get("q") == "完全不相关的查询词 zzzqqq" for r in rows)
+              and sum(1 for r in rows if r.get("q") == "措辞") == 1,
+              repr(rows))
+        check("miss-log：全部行为合法 JSON 行（ts/q 字段齐）",
+              all(set(r) >= {"ts", "q"} for r in rows), repr(rows[:3]))
+        zzz = [r for r in rows if r.get("q") == "完全不相关的查询词 zzzqqq"]
+        check("miss-log：无候选分支也记（top1=null 区分零候选 vs 弱候选）",
+              len(zzz) == 1 and zzz[0].get("top1") is None, repr(zzz))
         # 12-15 v3：extraction 类不进路由面（「上次的产物」不是可复用判例）+ 结果带 规则/案例 标注
         write(root, "06-案例沉淀/Agent教训/外部抽取-样本.md",
               "---\ntype: case\nkind: extraction\ndate: 2026-12-13\nupdated: 2026-12-13\nstatus: active\n"

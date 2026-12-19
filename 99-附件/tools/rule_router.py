@@ -29,6 +29,9 @@
   top-1 分数 < THRESHOLD（默认 1.0；--threshold 可改）→ 判「零命中」exit 3，不列候选。
   阈值口径 =「最高无关峰之上的安全带」：36 条无关句 top-1 max 1.91（p50 = 0；≥1.0 的 3 条都是
   单 bigram 稀词撞词），45 条真实排障句 p50 2.87、21/25 过 1.0 线。分数随库规模漂移。
+  12-19 miss-log：exit 3（零命中 / 无候选）时向仓根追加 miss_log.jsonl 一行（原始查询 +
+  时点 + top1 分数）——同义词典机制的需求侧证据面（机抽真实 miss，不手搓词表）；append-only、
+  fail-open（写失败不影响路由）、不进判定面（check_all 不查）、阈值 0 强看与空查询不记。
 
 用法：
   python3 rule_router.py match "手机存储里出现删不掉的文件" [--top 5] [--root <仓根>]
@@ -233,6 +236,22 @@ def backref_file(root, entry):
     return hits[:3]
 
 
+def log_miss(root, q, top1, threshold):
+    """12-19 miss-log：零命中（exit 3）时向仓根追加 miss_log.jsonl 一行。
+    需求侧证据面：词典/同义面机制该不该做，看真实 miss 的族分布，不手搓词表。
+    纪律：append-only；fail-open（写失败静默丢弃，不影响路由结果）；
+    只在缺省阈值门（threshold 为 None）时记——--threshold 0 强看是显式降级，不算 miss。"""
+    if not root or threshold is not None:
+        return
+    import datetime
+    try:
+        with open(os.path.join(root, "miss_log.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": datetime.date.today().isoformat(),
+                                "q": q, "top1": (round(top1, 2) if top1 is not None else None)},
+                               ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
 def match(entries, q, top=5, explain=False, threshold=None, root=None, jurisdiction=None):
     th = THRESHOLD if threshold is None else threshold
     if jurisdiction:
@@ -249,11 +268,13 @@ def match(entries, q, top=5, explain=False, threshold=None, root=None, jurisdict
     scored, qs = score_all(entries, q)
     if not scored:
         print(f"[rule_router] 0 命中（查询词 {sorted(qs)[:10]}）——换症状词再试")
+        log_miss(root, q, None, threshold)
         return 3
     best = scored[0][0]
     if best < th:
         print(f"[rule_router] 零命中：top-1 分数 {best:.2f} < 阈值 {th:g}（查询词 {sorted(qs)[:10]}）"
               f"——路由面没有与这条描述对得上的规则，换规则里的词面再试；要强看可加 --threshold {max(0.0, best - 0.01):.2f}")
+        log_miss(root, q, best, threshold)
         return 3
     # 混合排序 = 分数降序，但每条只取各层中过阈值的；阈值下的规则不进前段（除非没有过线的）
     # 12-15 实测：纯分层（规则全在前）会把 1.88 分的案例压到 0.70 分规则后面——
