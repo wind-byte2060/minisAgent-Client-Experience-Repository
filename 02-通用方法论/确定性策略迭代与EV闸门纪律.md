@@ -37,18 +37,24 @@ tags: [deterministic-strategy, ev-gate, oscillation, budget-economics]
 
 - 暂无已知反例；反对意见与适用边界待后续任务回填。
 
-<!-- counterexamples-auto:start 2026-12-20 自动生成，可重复运行刷新；条文本体 0 改动 -->
+<!-- counterexamples-auto:start 2026-12-21 自动生成，可重复运行刷新；条文本体 0 改动 -->
 
 ### 自动抽取的反例证据与候选（本机可引的是带「机判定」的条；「候选」须先核源再引）
 
 - [S2 06 教训·机判定] 《全序TSP升级凭窄目标函数判正EV，20-seed权威面逐位零增量杠杆选错.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
 - [S2 06 教训·机判定] 《oracle完美信息上界PASS立项，不完美噪声agent兑现不了gap致负增量.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
+- [S2 06 教训·机判定] 《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
+- [S2 06 教训·机判定] 《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#5`（读该 lesson 回血）
+- [S2 06 教训·机判定] 《小语料强基线无headroom致prompt搜索坍缩且dspy默认disk cache污染二次编译基线不可信.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
 - [S2b 06 教训正文·候选] 《fail-open机制未测失败路径部署且探针解析自家工具打印面两次翻车.md》正文引用本文件（「[[确定性策略迭代与EV闸门纪律]]」）——仅路由：该 lesson 与本案相关但引用行无证据词，引前须核源
 - [S2b 06 教训正文·机判定] 《判据函数退化输入与状态机阈值死区致僵直.md》正文引用本文件且该 lesson 含反例证据（「[[02-通用方法论/确定性策略迭代与EV闸门纪律|确定性策略迭代与EV闸门纪律」），可作反例引该 lesson
+- [S2b 06 教训正文·机判定] 《小语料强基线无headroom致prompt搜索坍缩且dspy默认disk cache污染二次编译基线不可信.md》正文引用本文件且该 lesson 含反例证据（「[[02-通用方法论/确定性策略迭代与EV闸门纪律|EV闸门纪律]]」），可作反例引该 lesson
 - [S2b 06 教训正文·机判定] 《机制收益判定用人造探针冒充真实miss未先查需求侧事件流.md》正文引用本文件且该 lesson 含反例证据（「[[确定性策略迭代与EV闸门纪律]]」），可作反例引该 lesson
 - [S2b 06 教训正文·机判定] 《确定性策略增量漏做同seed-EV闸门.md》正文引用本文件且该 lesson 含反例证据（「[[确定性策略迭代与EV闸门纪律]]」），可作反例引该 lesson
+- [S2b 06 教训正文·机判定] 《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面.md》正文引用本文件且该 lesson 含反例证据（「[[02-通用方法论/确定性策略迭代与EV闸门纪律|确定性策略迭代与EV闸门纪律」），可作反例引该 lesson
 - （S2b 机判定词表：回血/违反/纠错/判例/再命中/实证/误判/误报/漏判/假阳/假阴/翻车/事故/坑/证伪/打回/不成立/复现，判据=引用所在行同片含词，12-16 判据先测定版）
 <!-- counterexamples-auto:end
+
 
 
 ## 关联
