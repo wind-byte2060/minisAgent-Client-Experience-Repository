@@ -5,7 +5,13 @@ domain: 凭据/权限运维 / 外部平台诊断
 date: 2026-12-05
 updated: 2026-12-05
 status: active
-tags: [case, github-api, pat, permission, 403, diagnostic, ops]
+tags:
+  - case
+  - github-api
+  - pat
+  - permission
+  - diagnostic
+  - ops
 sources: 11-29 会话「修复经验库云端配置」（zip b96a7e06，238 条）全程 403 排查段 + 12-05 token 全权限实测（API 核 permissions 全 true）
 ---
 
