@@ -1,8 +1,8 @@
 ---
 type: methodology
 domain: 领域无关
-sources: 2026-12-17 雾眼罐头杯确定性策略迭代 7 版实录（02 层规则 1-3 回血；06《确定性策略增量漏做同seed-EV闸门》违反 02-假设显式化#4/#5 实证）；2026-12-20 回血 06《全序TSP升级凭窄目标函数判正EV，20-seed权威面逐位零增量杠杆选错》（规则 4 镜像面：建设性增量立项前目标函数按项大小对账计分表，主项已吃满时尾项升级=结构上不可判定）；2026-12-21 回血 06《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面》+《小语料强基线无headroom致prompt搜索坍缩且dspy默认disk cache污染二次编译基线不可信》（规则 4「gate≠holdout」+「先锁基线 headroom」面；RSI 活体验证 ④③ 同族判例）
-updated: 2026-12-21
+sources: 2026-12-17 雾眼罐头杯确定性策略迭代 7 版实录（02 层规则 1-3 回血；06《确定性策略增量漏做同seed-EV闸门》违反 02-假设显式化#4/#5 实证）；2026-12-20 回血 06《全序TSP升级凭窄目标函数判正EV，20-seed权威面逐位零增量杠杆选错》（规则 4 镜像面：建设性增量立项前目标函数按项大小对账计分表，主项已吃满时尾项升级=结构上不可判定）；2026-12-21 回血 06《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面》+《小语料强基线无headroom致prompt搜索坍缩且dspy默认disk cache污染二次编译基线不可信》（规则 4「gate≠holdout」+「先锁基线 headroom」面；RSI 活体验证 ④③ 同族判例）；2026-12-26 回血 06《oracle上界gap归因单承重面后触发器面手术够不到路由与plan-time面》（规则 4「上界≠实测」面 2nd hit：归因单承重面后做面可达性判断 + heuristic 常量=噪声标定标记 + EV 框架对高方差惩罚项低估尾部）
+updated: 2026-12-26
 status: active
 tags: [deterministic-strategy, ev-gate, oscillation, budget-economics]
 ---
@@ -31,13 +31,14 @@ tags: [deterministic-strategy, ev-gate, oscillation, budget-economics]
 - **2026-12-20 罐头杯 v9→v10 全序 TSP（活体实证，规则 4 镜像面）**：升级提案目标函数写窄（只优化 5 罐走路总步数=尾项 all_cans_bonus 2分/格；主项投喂 +70/次 75% roll 已被 v9 meow 面吃满 38 meow/22 gift）→ 预判 +10~30 直接立项，20-seed 官方引擎 40 局回放 **0 胜 20 平 0 负逐位同分**，GATE FAIL 不上底分面。判据两件：① 建设性增量立项前先按「项大小」对账计分表——主项已被既有面吃满且增量只动尾项时，增量面 < 噪声带（投喂随机性+hunger 节奏），闸门结构上必不过，直接不立项；② 「贪心 vs 全局最优」差距是需求侧数字须实测不推演——7×7 小棋盘狗静态下贪心 2 层与全序实测差距=0，「上 TSP 更严格」名义正确但零增量是权威事实。零增量证据归档留档（防同族提案再立项）。详见 06《全序TSP升级凭窄目标函数判正EV，20-seed权威面逐位零增量杠杆选错》。
 - **2026-12-20 罐头杯 v9→v11 belief 后验 + meow 精确 EV（活体实证，规则 4「上界≠实测」面）**：立项依据=oracle_dp.py 完美信息上界 DP gap +70.1 全 PASS（HARD-PASS），据此写完整 v11 实现；20-seed 快筛 **FAIL**（mean 586.1 < 598.7，min 500）→ v9 保留。死因两处：meow 精确 EV 替换 H45 硬门槛净 **−90**（多喊 8 次低 EV meow，gifts 持平 22/22、bites 5 vs 4）+ belief 路由残差 **−162**（< v9 固定点，s05 纯路由失血 −138）。判据三件：① **上界闸门必要非充分**——oracle gap 是天花板不是可实现增量，立项闸门须设「实际 agent 实测差值」非「完美信息上界」，上界是更精致的名义 EV；② 「更精确 ≠ 更好」——精确 EV 名义更正确实测更差，与全序 TSP「名义正确零增量」同族，名义严谨度不兑现为增量；③ 新模型层接入旧阈值体系须校准尺度——belief 后验 P=5/49≈0.10 推不动 c≥90/d≥40 阈值致 s01 饿死，须校准到旧尺度否则旧阈值体系整体失效。详见 06《oracle完美信息上界PASS立项，不完美噪声agent兑现不了gap致负增量》。
 - **2026-12-21 罐头杯 ④ AlphaEvolve 进化搜索套罐头杯 5 旋钮面（活体实证，规则 4「gate≠holdout」面 + 规则 5 面）**：`evolve.py` 4 代定向变异（死因导向 H/DG/CAP）+ 59 唯一配置随机重启扫描，harness 逐位复现 v9 基线 598.7/min500。gate 集最优 601.0（CAP4/H30，+2.3）过闸 → 但 holdout s20-49 30 盘净差仅 +3.9（5 胜 22 平 3 负，亏面 −57/−37），**全在 1 SEM≈11 噪声带内 → 判平手，v9 默认档冻结**，CAP4/H30 无 EV 不上底分面。判据两件：① gate 集微增须独立 holdout 确认，净差落在 1 SEM 噪声带内=平手（判平手判据=净差 vs SEM，非 vs 0）；② 与 v11「上界 PASS≠兑现」二次活体同族——oracle +70 gap 在 routing 面（−162），旋钮面天花板≈基线，搜索/扫描面零增量是权威事实非调参运气。详见 06《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面》。
+- **2026-12-26 罐头杯 v12 投喂面触发器手术（活体实证，规则 4「上界≠实测」面 **2nd hit** + 新维度「信息面/动作面分离」）**：12-26 赛季收官后对 §7-1 唯一结构杠杆（投喂+hunger 联合 DP）立项——Phase 0 oracle 上界 20 板 gap +70.1 PASS + HARD-PASS，归因 gifts +560（28 分/板）唯一承重面 → 据此做**触发器面手术**（`meow_ev.py` 只换 v9 的 `meow_worth`：净 ring EV 门 + P(human) 重标定 + 狗守卫，路由字节不动，hunger 只作 tie-breaker）。20-seed 快筛 **4 配置全 FAIL**（confirm-only 529.5/bites 18、veto=30 558.6、CAP=1 547.7、EPS=5 558.6 vs 基线 598.7）→ v9 保留弃赛。判据三件：① **上界 gap 归因单承重面后先做「面可达性」判断**——承重项落在「动作面（触发器）」还是「路由/plan-time 面」；隔离实验 CAP=1 名额等效仍输=位置错非配额错，就地门函数够不到开错位置/错时机，正路=meow EV 折进 Dijkstra 代价的 plan-time 联合面，但 gap×0.5 折扣 <2SEM 不立项；② **heuristic 常量是噪声标定标记**——v9 fuzzy h=50 是 20-seed 面被噪声校平的保守标定，按线索 80% 准确率单方面「重标定抬高」=over-shoot（v12 开 60 meow 中 15，v9 开 38 中 22），重标定前须证「新标定在 N-seed 面上不劣」不靠单侧推；③ **EV 期望框架对高方差惩罚项低估尾部**——75% gift/55% bite ring roll 里 EV>0 门放行 fuzzy dog 后 bites 4→18，惩罚侧保留 v9 型全有全无守卫，EV 只用于 gift 侧加总。同族 12-20 判例 2nd hit（上界 PASS 不兑现），新维度=归因要按「项大小」+「动作面可达性」两投影都做，承重项在动不到的面上=天花板非预算。详见 06《oracle上界gap归因单承重面后触发器面手术够不到路由与plan-time面》。
 - **2026-12-21 ③ DSPy/MIPROv2 prompt 搜索套罐头杯任务族（活体实证，规则 4「先锁基线 headroom」面，双链 [[02-通用方法论/运行环境自测纪律|运行环境自测纪律]] 规则 1 干净基线）**：TTP 5 类 24 条小语料 + 强模型（agnes-3.0-flash），untuned holdout 已 1.00（8/8）打满 → MIPROv2 无 headroom，最优 trial 保持原 instruction（Instruction 0）只挑 2 条 few-shot demo，与基线打平。判据两件：① **prompt/参数搜索前先测基线 headroom**——untuned 已打满则搜索零增量可兑现，直接不烧搜索（规则 4 的基线锁底分前置）；② **可复现性面先探默认缓存**——`dspy.LM` 默认开 disk cache（`/root/.dspy_cache`），二次编译 1s/1575it/s 全缓存回放不可信，可信跑法=关缓存+清目录+核残留 0（规则 1 副作用未冻结=现状被自己污染）。详见 06《小语料强基线无headroom致prompt搜索坍缩且dspy默认disk cache污染二次编译基线不可信》。
 
 ## 反例/边界（偏见审查位，2026-12-17 加）
 
 - 暂无已知反例；反对意见与适用边界待后续任务回填。
 
-<!-- counterexamples-auto:start 2026-12-22 自动生成，可重复运行刷新；条文本体 0 改动 -->
+<!-- counterexamples-auto:start 2026-12-26 自动生成，可重复运行刷新；条文本体 0 改动 -->
 
 ### 自动抽取的反例证据与候选（本机可引的是带「机判定」的条；「候选」须先核源再引）
 
@@ -45,6 +46,7 @@ tags: [deterministic-strategy, ev-gate, oscillation, budget-economics]
 - [S2 06 教训·机判定] 《oracle完美信息上界PASS立项，不完美噪声agent兑现不了gap致负增量.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
 - [S2 06 教训·机判定] 《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
 - [S2 06 教训·机判定] 《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#5`（读该 lesson 回血）
+- [S2 06 教训·机判定] 《oracle上界gap归因单承重面后触发器面手术够不到路由与plan-time面.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
 - [S2 06 教训·机判定] 《小语料强基线无headroom致prompt搜索坍缩且dspy默认disk cache污染二次编译基线不可信.md》frontmatter violated_rules 显式违反本文件规则 `02-确定性策略迭代与EV闸门纪律#4`（读该 lesson 回血）
 - [S2b 06 教训正文·候选] 《fail-open机制未测失败路径部署且探针解析自家工具打印面两次翻车.md》正文引用本文件（「[[确定性策略迭代与EV闸门纪律]]」）——仅路由：该 lesson 与本案相关但引用行无证据词，引前须核源
 - [S2b 06 教训正文·机判定] 《判据函数退化输入与状态机阈值死区致僵直.md》正文引用本文件且该 lesson 含反例证据（「[[02-通用方法论/确定性策略迭代与EV闸门纪律|确定性策略迭代与EV闸门纪律」），可作反例引该 lesson
@@ -54,6 +56,7 @@ tags: [deterministic-strategy, ev-gate, oscillation, budget-economics]
 - [S2b 06 教训正文·机判定] 《进化扫描gate集微增过闸但holdout净差在噪声带判平手冻结v9旋钮面.md》正文引用本文件且该 lesson 含反例证据（「[[02-通用方法论/确定性策略迭代与EV闸门纪律|确定性策略迭代与EV闸门纪律」），可作反例引该 lesson
 - （S2b 机判定词表：回血/违反/纠错/判例/再命中/实证/误判/误报/漏判/假阳/假阴/翻车/事故/坑/证伪/打回/不成立/复现，判据=引用所在行同片含词，12-16 判据先测定版）
 <!-- counterexamples-auto:end
+
 
 
 
