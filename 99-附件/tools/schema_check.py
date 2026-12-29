@@ -46,7 +46,7 @@ TYPE_OK = {
 TYPE_ALIAS = {"method": "methodology", "lesson": "case", "checklist": "index"}
 KIND_OK = {"lesson", "incident", "extraction"}
 KIND_ALIAS = {"技术抽取档案": "extraction", "外部证言抽取档案": "extraction", "外部项目抽取": "extraction"}
-STATUS_OK = {"active", "superseded", "draft", "archived"}
+STATUS_OK = {"active", "superseded", "draft", "archived", "resolved"}  # 12-29 扩容：resolved=问题结案态（用户裁定「问题解决」，06《附件原名保留问题解决-1.16(49)官方修复》首用）；superseded 只管「被新条文取代」，结案态另行设值，只增不改名（本注释区即 §14 词表单一真相源同步位）
 PHASE_OK = {"探索", "决策", "执行", "验证", "归档", "暂停"}
 INFLIGHT = {"探索", "决策", "执行", "验证"}
 STALE_DAYS = 30

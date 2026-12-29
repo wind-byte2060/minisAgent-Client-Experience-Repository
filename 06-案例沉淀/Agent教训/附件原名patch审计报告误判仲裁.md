@@ -3,9 +3,10 @@ type: case
 kind: lesson
 domain: 工程
 date: 2026-12-02
-updated: 2026-12-03
-sources: 审计报告 /var/minis/attachments/uploads/______.md（10224 B，落盘名清洗活样本）；裁决源码 /tmp/minis-src @ 1a71df0（ChatModels.swift 第 15/39 行等）；shared/attachment-orig-name-NEWISSUE.md 修正版
+updated: 2026-12-29
+sources: 审计报告 /var/minis/attachments/uploads/______.md（10224 B，落盘名清洗活样本，1.16(49) 前旧版行为）；裁决源码 /tmp/minis-src @ 1a71df0（ChatModels.swift 第 15/39 行等）；shared/attachment-orig-name-NEWISSUE.md 修正版
 status: active
+superseded_by: 附件原名保留问题解决-1.16(49)官方修复.md（12-29）——仅事实面「磁盘落盘名被清洗（______.md）」被官方修复取代；本件方法论面（审计逐条裁决/中间层读点）仍 active，正文判例现场不回改
 tags: [case, code, audit, review, arbitration, patch]
 ---
 
